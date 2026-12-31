@@ -211,7 +211,7 @@
           '</div>' +
         '</div>' +
         '<div class="model3d-box__stage">' +
-          '<iframe class="model3d-frame" src="' + esc(m.src) + '" title="' + esc(m.title || 'Modello 3D') + '" loading="lazy" allowfullscreen></iframe>' +
+          '<iframe class="model3d-frame" src="' + esc(m.src + (m.src.indexOf('?') === -1 ? '?v=20261231d' : '&v=20261231d')) + '" title="' + esc(m.title || 'Modello 3D') + '" allowfullscreen></iframe>' +
           '<button type="button" class="model3d-guard" data-model3d-activate aria-label="Tocca per interagire con il modello 3D">' +
             '<span class="model3d-guard__pill">👆 Tocca per interagire con il 3D</span>' +
           '</button>' +

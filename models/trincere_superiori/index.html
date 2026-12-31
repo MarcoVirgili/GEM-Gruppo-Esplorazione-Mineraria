@@ -27,8 +27,16 @@
     font-size: 13px;
   }
   #canvas-container {
-    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    position: fixed; inset: 0; width: 100%; height: 100%;
   }
+  #diag-banner {
+    display: none; position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+    z-index: 60; width: min(360px, calc(100% - 28px));
+    background: rgba(15, 23, 42, 0.96); border: 1px solid #f59e0b; border-radius: 12px;
+    padding: 14px 16px; color: #f8fafc; font-size: 12.5px; line-height: 1.45;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.6); text-align: center;
+  }
+  #diag-banner b { color: #fbbf24; display: block; margin-bottom: 4px; font-size: 13.5px; }
   /* Header badge */
   .header-badge {
     position: fixed; top: 14px; left: 14px; z-index: 20;
@@ -248,6 +256,7 @@
 <body>
 
 <div id="canvas-container"></div>
+<div id="diag-banner" role="alert"></div>
 
 <div class="header-badge">
   <div class="gem-logo"><span>GEM</span>⚒</div>
@@ -689,17 +698,60 @@ const state = {
   visibleFamilies: { K1: false, K2: false, K3: false, K4: false, K5: false, K6: false, K7: false }
 };
 
+/* Diagnostic overlay for mobile CDN / WebGL issues */
+const diagBanner = document.getElementById("diag-banner");
+function showDiag(title, detail) {
+  if (!diagBanner) return;
+  diagBanner.innerHTML = "<b>" + title + "</b>" + (detail || "");
+  diagBanner.style.display = "block";
+}
+window.addEventListener("error", function (ev) {
+  if (ev && ev.message && !/Script error\.?/i.test(ev.message)) {
+    showDiag("Errore caricamento modello 3D", ev.message);
+  }
+});
+if (typeof THREE === "undefined") {
+  showDiag("Libreria 3D non caricata", "Controlla la connessione o disattiva eventuali blocchi script (CDN jsDelivr non raggiungibile).");
+  throw new Error("THREE.js not loaded");
+}
+
 /* Scene, Camera, Renderer, Controls */
 const container = document.getElementById("canvas-container");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0f17);
 scene.fog = new THREE.FogExp2(0x0b0f17, 0.008);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.08, 350);
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+let lastW = Math.max(1, container.clientWidth || window.innerWidth || 320);
+let lastH = Math.max(1, container.clientHeight || window.innerHeight || 460);
+const camera = new THREE.PerspectiveCamera(50, lastW / lastH, 0.08, 350);
+
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default", preserveDrawingBuffer: false });
+} catch (e1) {
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: false });
+  } catch (e2) {
+    showDiag("WebGL non disponibile su questo browser", "Prova ad aprire il link «Schermo intero ↗» in Chrome o Safari aggiornato (non nel browser interno di Facebook/Instagram).");
+    throw e2;
+  }
+}
+const maxDpr = lastW < 768 ? 1.5 : 2;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+renderer.setSize(lastW, lastH, false);
+renderer.domElement.style.width = "100%";
+renderer.domElement.style.height = "100%";
+renderer.domElement.style.display = "block";
 container.appendChild(renderer.domElement);
+
+renderer.domElement.addEventListener("webglcontextlost", function (ev) {
+  ev.preventDefault();
+  showDiag("Contesto grafico 3D sospeso", "Ricarica la pagina oppure apri il modello a schermo intero.");
+});
+renderer.domElement.addEventListener("webglcontextrestored", function () {
+  if (diagBanner) diagBanner.style.display = "none";
+  syncSize();
+});
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -1868,12 +1920,27 @@ document.getElementById("btn-stereo-toggle").addEventListener("click", e => {
   e.target.textContent = sp.classList.contains("minimized") ? "+" : "−";
 });
 
-/* Resize */
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+/* Resilient Resize (handles mobile 0x0 iframe startup & orientation changes) */
+function syncSize() {
+  const w = Math.max(1, container.clientWidth || window.innerWidth || 320);
+  const h = Math.max(1, container.clientHeight || window.innerHeight || 460);
+  if (w === lastW && h === lastH && renderer.domElement.width > 0 && renderer.domElement.height > 0) return;
+  lastW = w;
+  lastH = h;
+  const dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2);
+  renderer.setPixelRatio(dpr);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(w, h, false);
+}
+window.addEventListener("resize", syncSize);
+window.addEventListener("orientationchange", function () { setTimeout(syncSize, 150); });
+window.addEventListener("load", syncSize);
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(syncSize).observe(container);
+}
+setTimeout(syncSize, 150);
+setTimeout(syncSize, 600);
 
 /* ============================================================================
  * 10. INITIALIZE & ANIMATE
@@ -1930,6 +1997,7 @@ function animate(now) {
     updateWedgeDisplacement();
   }
 
+  syncSize();
   controls.update();
   headlamp.position.copy(camera.position);
   renderer.render(scene, camera);
