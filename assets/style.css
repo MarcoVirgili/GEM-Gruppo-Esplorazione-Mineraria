@@ -239,6 +239,50 @@ a:hover {
   padding-bottom: 0.65rem;
 }
 
+.toolbar__mobile-bar {
+  display: none;
+}
+
+.toolbar__status-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.mobile-only-close {
+  display: none;
+}
+
+.mobile-drawer-btn {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--navy);
+  background: var(--navy);
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.mobile-drawer-btn:hover,
+.toolbar.is-open .mobile-drawer-btn,
+.mobile-drawer-btn.has-filters {
+  background: var(--copper);
+  border-color: var(--copper);
+}
+
+.toolbar__mobile-summary {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--navy);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .toolbar__row {
   display: flex;
   flex-wrap: wrap;
@@ -1088,6 +1132,36 @@ a:hover {
     border-bottom: none;
   }
 
+  .toolbar__inner {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+
+  .toolbar__mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .toolbar__drawer {
+    display: none;
+  }
+
+  .toolbar.is-open .toolbar__drawer {
+    display: block;
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border);
+    max-height: 72vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-only-close {
+    display: inline-block;
+  }
+
   .toolbar__row {
     flex-direction: column;
     align-items: stretch;
@@ -1101,6 +1175,7 @@ a:hover {
 
   .mine-card {
     padding: 1rem 1rem;
+    scroll-margin-top: 68px;
   }
   .meta-grid th {
     width: 36%;

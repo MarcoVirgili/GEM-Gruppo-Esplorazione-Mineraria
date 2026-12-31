@@ -72,6 +72,10 @@
   };
 
   // DOM refs
+  var elToolbar = document.getElementById('toolbar');
+  var elMobileToggle = document.getElementById('mobile-toolbar-toggle');
+  var elMobileSummary = document.getElementById('mobile-summary');
+  var elMobileClose = document.getElementById('mobile-drawer-close');
   var elSearch = document.getElementById('search-input');
   var elClear = document.getElementById('search-clear');
   var elCatPills = document.getElementById('category-pills');
@@ -513,9 +517,46 @@
     return { fuoriCount: fuori.length, docCount: docs.length };
   }
 
+  var VIEW_SHORT = {
+    schede: 'Schede',
+    tabella: 'Tabella',
+    mappa: 'Mappa GPS',
+    appendice: 'Fuori Tolfa & Fonti'
+  };
+
+  function getActiveFilterCount() {
+    var c = 0;
+    if (state.category !== 'all') c++;
+    if (state.query.trim() !== '') c++;
+    if (state.onlyGps) c++;
+    if (state.onlySafety) c++;
+    return c;
+  }
+
+  function updateMobileToggleLabel() {
+    if (!elToolbar || !elMobileToggle) return;
+    var isOpen = elToolbar.classList.contains('is-open');
+    var fc = getActiveFilterCount();
+    elMobileToggle.classList.toggle('has-filters', fc > 0);
+    if (isOpen) {
+      elMobileToggle.textContent = '✕ Chiudi ▲';
+    } else if (fc > 0) {
+      elMobileToggle.textContent = '☰ Menu e Filtri (' + fc + ') ▾';
+    } else {
+      elMobileToggle.textContent = '☰ Menu e Filtri ▾';
+    }
+  }
+
+  function setMobileDrawer(open) {
+    if (!elToolbar || !elMobileToggle) return;
+    elToolbar.classList.toggle('is-open', !!open);
+    elMobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    updateMobileToggleLabel();
+  }
+
   function render() {
     var filtered = getFilteredSites();
-    var hasActiveFilter = state.category !== 'all' || state.query.trim() !== '' || state.onlyGps || state.onlySafety;
+    var hasActiveFilter = getActiveFilterCount() > 0;
     elResetFilters.hidden = !hasActiveFilter;
     elClear.hidden = state.query.length === 0;
     elFilterRow.style.display = state.view === 'appendice' ? 'none' : '';
@@ -535,20 +576,27 @@
     if (state.view === 'schede') {
       renderSchedeView(filtered);
       elResultsCount.textContent = 'Visualizzate ' + filtered.length + ' di ' + allSites.length + ' schede';
+      if (elMobileSummary) elMobileSummary.textContent = VIEW_SHORT.schede + ' · ' + filtered.length + '/' + allSites.length;
     } else if (state.view === 'tabella') {
       renderTabellaView(filtered);
       elResultsCount.textContent = 'Righe mostrate: ' + filtered.length + ' di ' + allSites.length + ' schede';
+      if (elMobileSummary) elMobileSummary.textContent = VIEW_SHORT.tabella + ' · ' + filtered.length;
     } else if (state.view === 'mappa') {
       renderMappaView(filtered);
       var gpsCount = filtered.filter(function (s) { return s.coords && s.coords.length > 0; }).length;
       elResultsCount.textContent = 'Schede con GPS: ' + gpsCount + ' (su ' + filtered.length + ' filtrate)';
+      if (elMobileSummary) elMobileSummary.textContent = VIEW_SHORT.mappa + ' · ' + gpsCount;
     } else if (state.view === 'appendice') {
       var counts = renderAppendiceView();
       elResultsCount.textContent = counts.fuoriCount + ' siti esterni · ' + counts.docCount + ' categorie documentali';
+      if (elMobileSummary) elMobileSummary.textContent = VIEW_SHORT.appendice;
     }
+
+    updateMobileToggleLabel();
   }
 
   function jumpToScheda(key) {
+    setMobileDrawer(false);
     state.view = 'schede';
     state.category = 'all';
     state.query = '';
@@ -617,9 +665,29 @@
   }
 
   // Event listeners
+  if (elMobileToggle) {
+    elMobileToggle.addEventListener('click', function () {
+      var isOpen = elToolbar && elToolbar.classList.contains('is-open');
+      setMobileDrawer(!isOpen);
+    });
+  }
+
+  if (elMobileClose) {
+    elMobileClose.addEventListener('click', function () {
+      setMobileDrawer(false);
+    });
+  }
+
   elSearch.addEventListener('input', function () {
     state.query = elSearch.value;
     render();
+  });
+
+  elSearch.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      setMobileDrawer(false);
+      elSearch.blur();
+    }
   });
 
   elClear.addEventListener('click', function () {
@@ -636,6 +704,7 @@
     document.querySelectorAll('.cat-pill').forEach(function (p) {
       p.classList.toggle('is-active', p === btn);
     });
+    setMobileDrawer(false);
     render();
   });
 
@@ -670,15 +739,20 @@
       var view = btn.getAttribute('data-view') || btn.getAttribute('data-jump-view');
       if (!view) return;
       state.view = view;
+      setMobileDrawer(false);
       render();
       try { history.replaceState(null, '', '#' + view); } catch (e) {}
       if (btn.hasAttribute('data-jump-view')) {
-        document.querySelector('.toolbar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
   });
 
   document.addEventListener('click', function (e) {
+    if (elToolbar && elToolbar.classList.contains('is-open') && !e.target.closest('#toolbar')) {
+      setMobileDrawer(false);
+    }
     var lbTrigger = e.target.closest('[data-lb-key]');
     if (lbTrigger) {
       openLightbox(lbTrigger.getAttribute('data-lb-key'), parseInt(lbTrigger.getAttribute('data-lb-idx'), 10) || 0);
