@@ -892,6 +892,7 @@ a:hover {
 }
 
 .model3d-box__stage {
+  position: relative;
   background: #0b0f17;
   width: 100%;
 }
@@ -902,6 +903,62 @@ a:hover {
   height: 620px;
   border: 0;
   background: #0b0f17;
+}
+
+.model3d-guard,
+.model3d-unlock-btn {
+  display: none;
+}
+
+@media (max-width: 768px), (hover: none) {
+  .model3d-guard {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 1rem 1rem;
+    border: 0;
+    background: linear-gradient(to top, rgba(11, 15, 23, 0.55) 0%, rgba(11, 15, 23, 0.08) 45%, transparent 100%);
+    cursor: pointer;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .model3d-guard__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    background: rgba(16, 34, 59, 0.92);
+    border: 1px solid rgba(230, 169, 110, 0.75);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  .model3d-box__stage.is-interactive .model3d-guard {
+    display: none;
+  }
+  .model3d-box__stage.is-interactive .model3d-unlock-btn {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.42rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(16, 34, 59, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
 }
 
 /* =========================================================

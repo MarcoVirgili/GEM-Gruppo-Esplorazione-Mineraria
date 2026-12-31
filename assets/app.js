@@ -212,6 +212,10 @@
         '</div>' +
         '<div class="model3d-box__stage">' +
           '<iframe class="model3d-frame" src="' + esc(m.src) + '" title="' + esc(m.title || 'Modello 3D') + '" loading="lazy" allowfullscreen></iframe>' +
+          '<button type="button" class="model3d-guard" data-model3d-activate aria-label="Tocca per interagire con il modello 3D">' +
+            '<span class="model3d-guard__pill">👆 Tocca per interagire con il 3D</span>' +
+          '</button>' +
+          '<button type="button" class="model3d-unlock-btn" data-model3d-deactivate aria-label="Torna a scorrere la pagina">✕ Torna a scorrere</button>' +
         '</div>' +
       '</section>'
     );
@@ -809,6 +813,18 @@
         showToast('Link: #' + key);
       }
       try { history.replaceState(null, '', '#' + key); } catch (err) {}
+      return;
+    }
+    var m3dActivate = e.target.closest('[data-model3d-activate]');
+    if (m3dActivate) {
+      var stageEl = m3dActivate.closest('.model3d-box__stage');
+      if (stageEl) stageEl.classList.add('is-interactive');
+      return;
+    }
+    var m3dDeactivate = e.target.closest('[data-model3d-deactivate]');
+    if (m3dDeactivate) {
+      var stageEl2 = m3dDeactivate.closest('.model3d-box__stage');
+      if (stageEl2) stageEl2.classList.remove('is-interactive');
       return;
     }
     if (e.target.closest('[data-lb-close]')) {

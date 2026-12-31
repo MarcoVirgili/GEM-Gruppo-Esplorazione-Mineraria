@@ -219,11 +219,29 @@
     font-size: 10.2px; color: var(--muted); line-height: 1.35; margin-top: 6px;
   }
 
+  /* Hide duplicate header badge when embedded in an iframe */
+  body.is-embedded .header-badge { display: none; }
+
   @media (max-width: 900px) {
     .hint-bar { display: none; }
     .stereo-panel { width: 220px; }
     #stereonet { width: 196px; height: 196px; }
-    .sidebar { width: 280px; }
+    .sidebar { width: min(290px, calc(100vw - 24px)); }
+  }
+  @media (max-width: 768px) {
+    .header-badge {
+      max-width: calc(100vw - 135px);
+      padding: 7px 10px;
+      gap: 8px;
+    }
+    .gem-logo { width: 32px; height: 32px; font-size: 9px; }
+    .gem-logo span { font-size: 9.5px; }
+    .header-title { font-size: 12.5px; }
+    .stereo-panel { width: min(260px, calc(100vw - 28px)); }
+    #stereonet { width: 228px; height: 228px; }
+  }
+  @media (max-width: 540px) {
+    .header-sub { display: none; }
   }
 </style>
 </head>
@@ -1866,15 +1884,19 @@ buildMineGeometry();
 buildFamilyPlanes();
 buildWedgeSystem();
 
-if (window.self !== window.top) {
-  if (window.innerWidth < 1020) {
-    sidebar.classList.add("collapsed");
-  }
-  if (window.innerWidth < 860) {
-    const sp = document.getElementById("stereo-panel");
-    sp.classList.add("minimized");
-    document.getElementById("btn-stereo-toggle").textContent = "+";
-  }
+const isEmbedded = (function () {
+  try { return window.self !== window.top; } catch (e) { return true; }
+})();
+if (isEmbedded) {
+  document.body.classList.add("is-embedded");
+}
+if (window.innerWidth < 900 || (isEmbedded && window.innerWidth < 1020)) {
+  sidebar.classList.add("collapsed");
+}
+if (window.innerWidth < 860) {
+  const sp = document.getElementById("stereo-panel");
+  sp.classList.add("minimized");
+  document.getElementById("btn-stereo-toggle").textContent = "+";
 }
 
 camera.position.set(-22, 34, 24);
