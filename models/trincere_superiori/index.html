@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GEM — Modello 3D Miniera Trincere Superiori (Allumiere)</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: rgba(14, 20, 32, 0.86);
+    --panel-solid: #101725;
+    --border: rgba(148, 163, 184, 0.2);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --accent-2: #e040fb;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --ok: #22c55e;
+    --cyan: #38bdf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    font-size: 13px;
+  }
+  #canvas-container {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+  }
+  /* Header badge */
+  .header-badge {
+    position: fixed; top: 14px; left: 14px; z-index: 20;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    max-width: min(460px, calc(100vw - 80px));
+  }
+  .gem-logo {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fb923c, #ea580c);
+    border: 2px solid #0b0f17; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; flex-shrink: 0;
+    font-weight: 900; color: #0b0f17; font-size: 10px; line-height: 1;
+    box-shadow: 0 0 0 1px rgba(245,158,11,0.5);
+  }
+  .gem-logo span { font-size: 11px; letter-spacing: 0.4px; }
+  .header-title { font-weight: 700; font-size: 14px; color: #f8fafc; line-height: 1.25; }
+  .header-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .header-sub b { color: var(--accent-2); font-weight: 600; }
+
+  /* Right sidebar */
+  .sidebar {
+    position: fixed; top: 14px; right: 14px; bottom: 14px; width: 320px; z-index: 25;
+    background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 14px;
+    display: flex; flex-direction: column;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+    transition: transform 0.25s ease;
+  }
+  .sidebar.collapsed { transform: translateX(calc(100% + 20px)); }
+  .sidebar-toggle {
+    position: fixed; top: 14px; right: 14px; z-index: 24;
+    background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px;
+    color: var(--text); padding: 8px 12px; cursor: pointer;
+    font-weight: 600; font-size: 12px; display: none;
+  }
+  .sidebar.collapsed + .sidebar-toggle { display: block; }
+  .sidebar-head {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .sidebar-head h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; }
+  .icon-btn {
+    background: rgba(148,163,184,0.12); border: 1px solid var(--border);
+    color: var(--text); border-radius: 7px; padding: 4px 8px; cursor: pointer;
+    font-size: 11px; font-weight: 600;
+  }
+  .icon-btn:hover { background: rgba(148,163,184,0.24); }
+  .sidebar-body {
+    overflow-y: auto; padding: 12px 14px; flex: 1;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .sidebar-body::-webkit-scrollbar { width: 6px; }
+  .sidebar-body::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 3px; }
+
+  .section {
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(148,163,184,0.14);
+    border-radius: 10px; padding: 10px;
+  }
+  .section-title {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); font-weight: 700; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .btn-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .btn-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .btn {
+    background: rgba(30, 41, 59, 0.85); color: var(--text);
+    border: 1px solid rgba(148,163,184,0.2); border-radius: 7px;
+    padding: 6px 8px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease; text-align: center;
+  }
+  .btn:hover { background: rgba(51, 65, 85, 0.95); border-color: rgba(245,158,11,0.5); }
+  .btn.active {
+    background: linear-gradient(135deg, rgba(245,158,11,0.28), rgba(234,88,12,0.28));
+    border-color: var(--accent); color: #fef3c7;
+  }
+  .btn.full { grid-column: 1 / -1; }
+  .btn.primary {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #0b0f17; border-color: transparent;
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.export {
+    background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.45);
+    color: #bae6fd;
+  }
+  .btn.export:hover { background: rgba(56, 189, 248, 0.28); }
+
+  .slider-row {
+    display: flex; flex-direction: column; gap: 3px; margin-top: 6px;
+  }
+  .slider-label {
+    display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1;
+  }
+  .slider-label span.val { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent); cursor: pointer; height: 4px;
+  }
+
+  .readout-box {
+    margin-top: 8px; padding: 8px; border-radius: 8px;
+    background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(148,163,184,0.16);
+    font-size: 11px; line-height: 1.5;
+  }
+  .readout-row { display: flex; justify-content: space-between; gap: 6px; }
+  .readout-row .k { color: var(--muted); }
+  .readout-row .v { font-weight: 600; color: #f8fafc; text-align: right; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block; padding: 1px 6px; border-radius: 99px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+  }
+  .badge.danger { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+  .badge.warn { background: rgba(245,158,11,0.22); color: #fde68a; border: 1px solid rgba(245,158,11,0.5); }
+  .badge.ok { background: rgba(34,197,94,0.22); color: #86efac; border: 1px solid rgba(34,197,94,0.5); }
+
+  .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .check-item {
+    display: flex; align-items: center; gap: 6px; font-size: 11px;
+    color: #cbd5e1; cursor: pointer; user-select: none;
+  }
+  .check-item input { accent-color: var(--accent); cursor: pointer; }
+  .swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+  .family-list { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+  .family-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10.8px; padding: 3px 5px; border-radius: 5px;
+    background: rgba(30,41,59,0.45);
+  }
+  .family-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .family-row .meta { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 10.2px; }
+
+  details summary {
+    cursor: pointer; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--muted); font-weight: 700;
+    list-style: none; display: flex; justify-content: space-between; align-items: center;
+  }
+  details summary::after { content: "+"; font-size: 14px; color: var(--accent); }
+  details[open] summary::after { content: "−"; }
+  details[open] summary { margin-bottom: 6px; }
+
+  /* Stereonet panel (bottom-left) */
+  .stereo-panel {
+    position: fixed; bottom: 14px; left: 14px; z-index: 20;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 12px; width: 300px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.48);
+  }
+  .stereo-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .stereo-head span { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; }
+  .stereo-body { display: flex; flex-direction: column; align-items: center; }
+  .stereo-panel.minimized .stereo-body { display: none; }
+  .stereo-panel.minimized { width: auto; }
+  #stereonet {
+    width: 268px; height: 268px; display: block; cursor: crosshair;
+  }
+  .stereo-caption {
+    font-size: 10px; color: var(--muted); text-align: center; margin-top: 4px; line-height: 1.35;
+  }
+  .stereo-tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: rgba(2, 6, 23, 0.94); border: 1px solid var(--accent);
+    color: #f8fafc; padding: 4px 8px; border-radius: 6px;
+    font-size: 11px; display: none; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+
+  /* Bottom-center quick help / note */
+  .hint-bar {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 15; background: rgba(14,20,32,0.72); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 99px;
+    padding: 5px 12px; font-size: 10.5px; color: var(--muted);
+    white-space: nowrap; pointer-events: none;
+  }
+  .note-inline {
+    font-size: 10.2px; color: var(--muted); line-height: 1.35; margin-top: 6px;
+  }
+
+  @media (max-width: 900px) {
+    .hint-bar { display: none; }
+    .stereo-panel { width: 220px; }
+    #stereonet { width: 196px; height: 196px; }
+    .sidebar { width: 280px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="header-badge">
+  <div class="gem-logo"><span>GEM</span>⚒</div>
+  <div>
+    <div class="header-title">Miniera Trincere Superiori — Modello 3D</div>
+    <div class="header-sub">Direttrice <b>N035°</b> · Sviluppo <b>81,7 m</b> · 57 discontinuità (<b>DipDir / Dip</b>)</div>
+  </div>
+</div>
+
+<!-- Sidebar Controls -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-head">
+    <h2>Controlli &amp; Cinematica</h2>
+    <button class="icon-btn" id="btn-collapse">Nascondi</button>
+  </div>
+  <div class="sidebar-body">
+
+    <div class="section">
+      <div class="section-title">Viste Camera</div>
+      <div class="btn-grid">
+        <button class="btn active" data-cam="overview">3D Generale</button>
+        <button class="btn" data-cam="plan">Pianta (GEM)</button>
+        <button class="btn" data-cam="wedge">Zoom Cuneo SE</button>
+        <button class="btn" data-cam="inside">Interno (Foto 1–2)</button>
+        <button class="btn full" data-cam="stope">Vuoto di Coltivazione (7,5 m)</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Modalità di Visualizzazione</div>
+      <div class="btn-grid cols-3">
+        <button class="btn active" data-mode="xray">X-Ray</button>
+        <button class="btn" data-mode="realistic">Interno</button>
+        <button class="btn" data-mode="wireframe">Rilievo</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Opacità pareti (X-Ray)</span><span class="val" id="val-opacity">0.38</span></div>
+        <input type="range" id="rng-opacity" min="0.12" max="0.95" step="0.02" value="0.38">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>Cuneo su Piedritto SE (N035°)</span>
+        <span class="badge warn" id="fs-badge">LIMITE</span>
+      </div>
+      <div class="btn-grid cols-3">
+        <button class="btn active" data-wedge="K1_K3">K1×K3</button>
+        <button class="btn" data-wedge="K3_K7">K3×K7</button>
+        <button class="btn" data-wedge="K2_K4">K2×K4</button>
+      </div>
+      <div class="btn-grid" style="margin-top:7px;">
+        <button class="btn primary" id="btn-play">▶ Play Scorrimento</button>
+        <button class="btn" id="btn-reset-slide">↺ Reset</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Scorrimento lungo I</span><span class="val" id="val-slide">0.00 m</span></div>
+        <input type="range" id="rng-slide" min="0" max="1.15" step="0.01" value="0">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Angolo d'attrito φ</span><span class="val" id="val-phi">30°</span></div>
+        <input type="range" id="rng-phi" min="15" max="45" step="1" value="30">
+      </div>
+      <div class="readout-box" id="wedge-readout"></div>
+      <div class="note-inline">
+        <b>Nota CSV:</b> la colonna <i>Strike</i> è letta come <b>Dip Direction</b> (confermato). Il cuneo è modellato sul piedritto SE (normale interna 305°). Con alunite alterata/patine argillose φ può scendere a 18–24°.
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Livelli &amp; Elementi</div>
+      <div class="check-grid">
+        <label class="check-item"><input type="checkbox" id="chk-wedge-planes" checked> Piani cuneo</label>
+        <label class="check-item"><input type="checkbox" id="chk-vector" checked> Vettore I</label>
+        <label class="check-item"><input type="checkbox" id="chk-dims" checked> Quote fucsia</label>
+        <label class="check-item"><input type="checkbox" id="chk-markers" checked> Marcatori rossi</label>
+        <label class="check-item"><input type="checkbox" id="chk-rubble" checked> Frane / Ripiene</label>
+        <label class="check-item"><input type="checkbox" id="chk-compass" checked> Nord &amp; Griglia</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Famiglie di Discontinuità (57 misure)</div>
+      <div class="family-list" id="family-list"></div>
+    </div>
+
+    <div class="section">
+      <details>
+        <summary>Dimensioni Sezioni (da DJI_0093.MP4)</summary>
+        <div class="slider-row">
+          <div class="slider-label"><span>Galleria N035° larghezza</span><span class="val" id="val-gw">1.25 m</span></div>
+          <input type="range" id="rng-gw" min="0.90" max="2.60" step="0.05" value="1.25">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Galleria N035° altezza</span><span class="val" id="val-gh">2.05 m</span></div>
+          <input type="range" id="rng-gh" min="1.60" max="3.20" step="0.05" value="2.05">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Vuoto coltivazione larghezza</span><span class="val" id="val-sw">2.40 m</span></div>
+          <input type="range" id="rng-sw" min="1.50" max="5.00" step="0.10" value="2.40">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Vuoto coltivazione altezza</span><span class="val" id="val-sh">7.50 m</span></div>
+          <input type="range" id="rng-sh" min="3.00" max="11.00" step="0.25" value="7.50">
+        </div>
+        <div class="note-inline">
+          Misure stimate dai fotogrammi di <i>DJI_0093.MP4</i> (334 s, esploratore come scala). Lunghezze in pianta fisse alle quote fucsia GEM: 11,6 + 42,0 + 13,8 + 14,3 = <b>81,7 m</b> (tratto frana–vuoto: 6,4 m).
+        </div>
+      </details>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Esporta Modello 3D</div>
+      <div class="btn-grid">
+        <button class="btn export" id="btn-glb">⬇ Esporta .GLB</button>
+        <button class="btn export" id="btn-obj">⬇ Esporta .OBJ</button>
+      </div>
+      <div class="note-inline" id="export-status">Esporta la galleria, frane/ripiene e il cuneo SE in scala reale (metri, +Y up, -Z Nord).</div>
+    </div>
+
+  </div>
+</aside>
+<button class="sidebar-toggle" id="btn-expand">☰ Controlli</button>
+
+<!-- Stereonet Panel -->
+<div class="stereo-panel" id="stereo-panel">
+  <div class="stereo-head">
+    <span>Stereonet Schmidt (emisfero inf.)</span>
+    <button class="icon-btn" id="btn-stereo-toggle">−</button>
+  </div>
+  <div class="stereo-body">
+    <canvas id="stereonet" width="536" height="536"></canvas>
+    <div class="stereo-caption">
+      Poli (57 misure DipDir/Dip), grandi cerchi medi K1–K7,<br>
+      parete SE (N035°), semispazio NW daylight, cono attrito φ e linea I.
+    </div>
+  </div>
+</div>
+<div class="stereo-tooltip" id="stereo-tooltip"></div>
+
+<div class="hint-bar">Trascina per ruotare · Rotella per zoom · Tasto destro per pan · Passa sui poli dello stereonet per i dettagli</div>
+
+<!-- Three.js r128 UMD (works on file:/// and HTTP without ES module CORS issues) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
+
+<script>
+"use strict";
+
+/* ============================================================================
+ * 1. VERBATIM CSV DATA (57 records; user confirmed column "Strike" = Dip Direction)
+ * Format: [ID, DipDirection_deg, Dip_deg]
+ * ============================================================================ */
+const RAW_CSV_DATA = [
+  [1,281,83],[2,294,86],[3,169,62],[4,336,28],[5,145,62],[6,153,61],[7,219,68],
+  [8,77,36],[9,227,85],[10,107,86],[11,164,69],[12,70,62],[13,188,61],[14,66,62],
+  [15,234,62],[16,125,87],[17,210,61],[18,267,76],[19,58,86],[20,23,84],[21,110,76],
+  [22,66,28],[23,79,48],[24,214,68],[25,308,89],[26,69,82],[27,67,73],[28,9,75],
+  [29,247,52],[30,125,58],[31,305,71],[32,191,5],[33,248,9],[34,280,88],[35,87,79],
+  [36,287,58],[37,271,81],[38,92,74],[39,290,81],[40,228,82],[41,223,72],[42,184,79],
+  [43,71,79],[44,191,86],[45,88,69],[46,69,80],[47,193,78],[48,252,44],[49,48,41],
+  [50,358,35],[51,210,62],[52,47,30],[53,188,61],[54,37,78],[55,105,67],[56,67,65],
+  [57,83,53]
+];
+
+/* 7 Fisher-mean discontinuity families (computed in DipDir/Dip convention) */
+const JOINT_SETS = {
+  K1: { label: "K1", dd: 80.2,  dip: 68.7, color: "#ff8c42", hex: 0xff8c42, desc: "Principale E-dip", ids: [12,14,21,23,26,27,35,38,43,45,46,55,56,57] },
+  K2: { label: "K2", dd: 212.6, dip: 68.4, color: "#00d2ff", hex: 0x00d2ff, desc: "Trasversale SW",   ids: [7,9,13,15,17,24,40,41,47,51,53] },
+  K3: { label: "K3", dd: 287.0, dip: 80.5, color: "#ff3b5c", hex: 0xff3b5c, desc: "Sub-parall. SE",   ids: [1,2,10,18,25,31,34,36,37,39] },
+  K4: { label: "K4", dd: 177.4, dip: 73.7, color: "#a855f7", hex: 0xa855f7, desc: "Sub-vert. S",      ids: [3,11,42,44] },
+  K5: { label: "K5", dd: 59.3,  dip: 33.1, color: "#22c55e", hex: 0x22c55e, desc: "Rilascio NE",      ids: [8,22,49,52] },
+  K6: { label: "K6", dd: 136.7, dip: 66.4, color: "#facc15", hex: 0xfacc15, desc: "Obliqua SE",       ids: [5,6,16,30] },
+  K7: { label: "K7", dd: 31.8,  dip: 80.3, color: "#ec4899", hex: 0xec4899, desc: "Sub-vert. NE",     ids: [19,20,28,54] }
+};
+const UNASSIGNED_IDS = [4,29,32,33,48,50];
+
+const SET_BY_ID = {};
+Object.keys(JOINT_SETS).forEach(k => {
+  JOINT_SETS[k].ids.forEach(id => { SET_BY_ID[id] = k; });
+});
+
+/* Exact survey lengths from fuchsia GEM drawings */
+const SURVEY = {
+  ENTRANCE_LEN: 11.6,   // Entrata + camera
+  STRAIGHT_LEN: 42.0,   // Strettoia + galleria N035°
+  CURVE_LEN:    13.8,   // Curva 90° bivio -> vuoto
+  POST_FALL_LEN: 6.4,   // Tratto frana -> vuoto
+  STOPE_LEN:    14.3,   // Vuoto di coltivazione
+  STUB_LEN:      1.5,   // Tappo di chiusura in fondo
+  AZ_STRAIGHT:  35.0,   // N035°
+  AZ_STOPE:    125.0    // N125° (dopo curva 90° oraria)
+};
+SURVEY.S_STRAIGHT_END = SURVEY.ENTRANCE_LEN + SURVEY.STRAIGHT_LEN; // 53.6 m
+SURVEY.CURVE_RADIUS   = SURVEY.CURVE_LEN / (Math.PI / 2);          // 8.78535 m
+SURVEY.S_CURVE_END    = SURVEY.S_STRAIGHT_END + SURVEY.CURVE_LEN;  // 67.4 m
+SURVEY.S_COLLAPSE     = SURVEY.S_CURVE_END - SURVEY.POST_FALL_LEN; // 61.0 m
+SURVEY.S_STOPE_END    = SURVEY.S_CURVE_END + SURVEY.STOPE_LEN;     // 81.7 m
+SURVEY.S_TOTAL_END    = SURVEY.S_STOPE_END + SURVEY.STUB_LEN;      // 83.2 m
+SURVEY.S_WEDGE        = 28.0;                                      // Hero SE wedge (red marker #1)
+SURVEY.S_MARKER_2     = 56.5;                                      // Red marker #2 on curve
+
+/* Three kinematically valid SE-sidewall double-plane sliding wedges */
+const WEDGE_DEFS = {
+  K1_K3: {
+    name: "K1 × K3 (Principale SE)",
+    note: "Intersezione tra le due famiglie più frequenti (n=14 e n=10); rilascio superiore su K5.",
+    planes: [
+      { key: "K1", sign: +1 },
+      { key: "K3", sign: +1 },
+      { key: "K5", sign: -1 }
+    ],
+    depth: 0.48,
+    maxT: 2.05
+  },
+  K3_K7: {
+    name: "K3 × K7 (Critico Ripido SE)",
+    note: "Cuneo sub-verticale molto instabile sul piedritto SE (FS bassissimo anche a φ=30°).",
+    planes: [
+      { key: "K3", sign: +1 },
+      { key: "K7", sign: +1 },
+      { key: "K1", sign: -1 }
+    ],
+    depth: 0.36,
+    maxT: 2.05
+  },
+  K2_K4: {
+    name: "K2 × K4 (Critico Obliquo SE)",
+    note: "Scorrimento obliquo sub-parallelo al piedritto SE lungo K2×K4, rilasciato da K1.",
+    planes: [
+      { key: "K2", sign: +1 },
+      { key: "K4", sign: -1 },
+      { key: "K1", sign: -1 }
+    ],
+    depth: 0.28,
+    maxT: 2.15
+  }
+};
+
+/* ============================================================================
+ * 2. STRUCTURAL GEOLOGY MATH (Three.js right-handed: +X East, +Y Up, -Z North)
+ * ============================================================================ */
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+const UP = new THREE.Vector3(0, 1, 0);
+const GRAVITY = new THREE.Vector3(0, -1, 0);
+
+function azimuthDir(azDeg) {
+  const r = azDeg * DEG;
+  return new THREE.Vector3(Math.sin(r), 0, -Math.cos(r));
+}
+
+function planeUpNormal(ddDeg, dipDeg) {
+  const dd = ddDeg * DEG;
+  const dip = dipDeg * DEG;
+  return new THREE.Vector3(
+    Math.sin(dd) * Math.sin(dip),
+    Math.cos(dip),
+    -Math.cos(dd) * Math.sin(dip)
+  ).normalize();
+}
+
+function vecToTrendPlunge(v) {
+  const u = v.clone().normalize();
+  if (u.y > 0) u.negate();
+  const plunge = Math.asin(Math.max(-1, Math.min(1, -u.y))) * RAD;
+  let trend = Math.atan2(u.x, -u.z) * RAD;
+  if (trend < 0) trend += 360;
+  return { trend, plunge, vec: u };
+}
+
+function smoothstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/* Centerline parametric evaluator: s in [0, S_TOTAL_END] */
+const T_STRAIGHT = azimuthDir(SURVEY.AZ_STRAIGHT);              // (0.5736, 0, -0.8192)
+const R_SE       = new THREE.Vector3().crossVectors(T_STRAIGHT, UP).normalize(); // (+0.8192, 0, +0.5736) = N125°
+const N_SE_CAV   = R_SE.clone().negate();                        // inward normal from SE wall into cavity (N305°)
+const P_CURVE_START = T_STRAIGHT.clone().multiplyScalar(SURVEY.S_STRAIGHT_END);
+const CURVE_CENTER  = P_CURVE_START.clone().addScaledVector(R_SE, SURVEY.CURVE_RADIUS);
+const T_STOPE    = azimuthDir(SURVEY.AZ_STOPE);                  // (= R_SE)
+const P_STOPE_START = CURVE_CENTER.clone().addScaledVector(T_STRAIGHT, SURVEY.CURVE_RADIUS);
+
+function sampleCenterline(s) {
+  if (s <= SURVEY.S_STRAIGHT_END) {
+    return {
+      pos: T_STRAIGHT.clone().multiplyScalar(s),
+      tan: T_STRAIGHT.clone(),
+      right: R_SE.clone()
+    };
+  }
+  if (s <= SURVEY.S_CURVE_END) {
+    const theta = (s - SURVEY.S_STRAIGHT_END) / SURVEY.CURVE_RADIUS; // 0 -> PI/2 clockwise
+    const c = Math.cos(theta), sn = Math.sin(theta);
+    // radial vector from CURVE_CENTER outward toward curve: starts at -R_SE, ends at +T_STRAIGHT
+    const radial = R_SE.clone().multiplyScalar(-c).addScaledVector(T_STRAIGHT, sn);
+    const pos = CURVE_CENTER.clone().addScaledVector(radial, SURVEY.CURVE_RADIUS);
+    const tan = T_STRAIGHT.clone().multiplyScalar(c).addScaledVector(R_SE, sn).normalize();
+    const right = new THREE.Vector3().crossVectors(tan, UP).normalize();
+    return { pos, tan, right };
+  }
+  const ds = s - SURVEY.S_CURVE_END;
+  return {
+    pos: P_STOPE_START.clone().addScaledVector(T_STOPE, ds),
+    tan: T_STOPE.clone(),
+    right: new THREE.Vector3().crossVectors(T_STOPE, UP).normalize()
+  };
+}
+
+/* Deterministic rock surface roughness */
+function hash2(a, b) {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+function rockNoise(s, ang) {
+  return (
+    Math.sin(s * 0.9 + ang * 3.0) * 0.40 +
+    Math.sin(s * 2.1 - ang * 5.0 + 1.3) * 0.30 +
+    Math.cos(s * 4.3 + ang * 7.0 + 2.7) * 0.18 +
+    Math.sin(s * 8.1 - ang * 11.0 + 0.4) * 0.12
+  );
+}
+
+/* ============================================================================
+ * 3. PROCEDURAL TEXTURES & THREE.JS SCENE SETUP
+ * ============================================================================ */
+function createAluniteTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+
+  // Pale bluish-gray alunite rock base (matching DJI_0093.MP4 & Photos 1-2)
+  ctx.fillStyle = "#9aa5b2";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle mineral mottling
+  for (let i = 0; i < 900; i++) {
+    const x = hash2(i, 1.3) * 512;
+    const y = hash2(i, 4.7) * 512;
+    const r = 6 + hash2(i, 9.1) * 28;
+    const pick = hash2(i, 2.2);
+    if (pick < 0.45) ctx.fillStyle = "rgba(210, 218, 228, 0.10)";
+    else if (pick < 0.78) ctx.fillStyle = "rgba(68, 78, 92, 0.11)";
+    else ctx.fillStyle = "rgba(165, 110, 72, 0.10)"; // iron-oxide staining
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.5 + 0.7 * hash2(i, 6.4)), hash2(i, 8.8) * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sharp fracture lines mimicking discontinuity traces
+  for (let i = 0; i < 42; i++) {
+    const x1 = hash2(i, 12.1) * 512;
+    const y1 = hash2(i, 14.3) * 512;
+    const ang = (hash2(i, 16.5) - 0.5) * 1.4 + (i % 2 === 0 ? 0.55 : -0.65);
+    const len = 45 + hash2(i, 18.7) * 140;
+    ctx.strokeStyle = i % 3 === 0 ? "rgba(120, 70, 42, 0.34)" : "rgba(32, 38, 46, 0.32)";
+    ctx.lineWidth = 1 + hash2(i, 20.9) * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 + Math.cos(ang) * len, y1 + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 2);
+  return tex;
+}
+
+function createTextSprite(text, opts = {}) {
+  const {
+    font = "bold 44px Inter, Segoe UI, Arial, sans-serif",
+    color = "#e040fb",
+    bg = "rgba(11, 15, 23, 0.78)",
+    border = "#e040fb",
+    scale = 0.011
+  } = opts;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  ctx.font = font;
+  const w = Math.ceil(ctx.measureText(text).width) + 38;
+  const h = 72;
+  canvas.width = w; canvas.height = h;
+  ctx.font = font;
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 4;
+  roundRect(ctx, 4, 4, w - 8, h - 8, 16);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, w / 2, h / 2 + 2);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(w * scale, h * scale, 1);
+  sprite.renderOrder = 25;
+  return sprite;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* Global state */
+const state = {
+  mode: "xray",       // xray | realistic | wireframe
+  opacity: 0.38,
+  wedgeKey: "K1_K3",
+  slideDist: 0.0,
+  playing: false,
+  playPhase: 0,
+  phi: 30,
+  params: {
+    gw: 1.25,
+    gh: 2.05,
+    sw: 2.40,
+    sh: 7.50
+  },
+  showWedgePlanes: true,
+  showVector: true,
+  showDims: true,
+  showMarkers: true,
+  showRubble: true,
+  showCompass: true,
+  visibleFamilies: { K1: false, K2: false, K3: false, K4: false, K5: false, K6: false, K7: false }
+};
+
+/* Scene, Camera, Renderer, Controls */
+const container = document.getElementById("canvas-container");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f17);
+scene.fog = new THREE.FogExp2(0x0b0f17, 0.008);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.08, 350);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxDistance = 160;
+controls.minDistance = 0.35;
+
+/* Lighting */
+const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.55);
+scene.add(ambientLight);
+const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x334155, 0.55);
+scene.add(hemiLight);
+const keyLight = new THREE.DirectionalLight(0xfff7ed, 0.75);
+keyLight.position.set(35, 65, 20);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+rimLight.position.set(-40, 20, -50);
+scene.add(rimLight);
+
+/* Miner headlamp attached to camera (activated in realistic mode) */
+const headlamp = new THREE.PointLight(0xfff2dc, 0.0, 28, 1.35);
+scene.add(headlamp);
+
+/* Scene groups */
+const mineGroup      = new THREE.Group(); mineGroup.name = "Miniera_Galleria";
+const rubbleGroup    = new THREE.Group(); rubbleGroup.name = "Frane_e_Ripiene";
+const ribsGroup      = new THREE.Group(); ribsGroup.name = "Centine_Rilievo";
+const dimsGroup      = new THREE.Group(); dimsGroup.name = "Quote_Fucsia_GEM";
+const markersGroup   = new THREE.Group(); markersGroup.name = "Marcatori_Rossi";
+const compassGroup   = new THREE.Group(); compassGroup.name = "Bussola_e_Griglia";
+const jointPlanesGrp = new THREE.Group(); jointPlanesGrp.name = "Piani_Famiglie_K1_K7";
+const wedgeGroup     = new THREE.Group(); wedgeGroup.name = "Cuneo_SE";
+const wedgePlanesGrp = new THREE.Group(); wedgePlanesGrp.name = "Piani_Cuneo";
+const wedgeVecGrp    = new THREE.Group(); wedgeVecGrp.name = "Vettore_Scorrimento";
+
+scene.add(mineGroup, rubbleGroup, ribsGroup, dimsGroup, markersGroup, compassGroup, jointPlanesGrp, wedgeGroup, wedgePlanesGrp, wedgeVecGrp);
+
+const aluniteTex = createAluniteTexture();
+
+/* Materials */
+let matTunnelXray = new THREE.MeshStandardMaterial({
+  color: 0x9fb0c4, map: aluniteTex, roughness: 0.9, metalness: 0.05,
+  transparent: true, opacity: state.opacity, side: THREE.DoubleSide, depthWrite: false
+});
+let matTunnelReal = new THREE.MeshStandardMaterial({
+  color: 0xd0d7e0, map: aluniteTex, roughness: 0.96, metalness: 0.02,
+  side: THREE.DoubleSide
+});
+let matTunnelWire = new THREE.MeshBasicMaterial({
+  color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.45
+});
+let matRubble = new THREE.MeshStandardMaterial({
+  color: 0x85909d, map: aluniteTex, roughness: 0.95, metalness: 0.04, flatShading: true
+});
+let matBackfill = new THREE.MeshStandardMaterial({
+  color: 0x6b655c, map: aluniteTex, roughness: 0.98, metalness: 0.02, flatShading: true
+});
+
+function currentTunnelMaterial() {
+  if (state.mode === "realistic") return matTunnelReal;
+  if (state.mode === "wireframe") return matTunnelWire;
+  return matTunnelXray;
+}
+
+function clearGroup(grp) {
+  while (grp.children.length > 0) {
+    const obj = grp.children[0];
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material && obj !== matTunnelXray && obj !== matTunnelReal && obj !== matTunnelWire && obj !== matRubble && obj !== matBackfill) {
+      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+      else obj.material.dispose();
+    }
+    grp.remove(obj);
+  }
+}
+
+/* ============================================================================
+ * 4. PROCEDURAL 3D TUNNEL, CHAMBERS, STOPE & RUBBLE BUILDER
+ * ============================================================================ */
+function getSectionSpec(s) {
+  const gw = state.params.gw;
+  const gh = state.params.gh;
+  const sw = state.params.sw;
+  const sh = state.params.sh;
+
+  // Defaults: straight N035° gallery
+  let w = gw, h = gh, stope = 0, offsetR = 0, noiseAmp = 0.065;
+
+  // Entrance corridor -> Entrance chamber (3.5..10.2 m inside 11.6 m zone) -> Strettoia (11.6..14.2 m)
+  if (s < 15.8) {
+    const chIn  = smoothstep(2.2, 4.4, s);
+    const chOut = smoothstep(9.0, 11.4, s);
+    const ch = chIn * (1 - chOut);
+    w = w * (1 - ch) + 4.1 * ch;
+    h = h * (1 - ch) + 2.95 * ch;
+    offsetR = 0.25 * ch; // subtle rightward bulge matching Image 7
+    noiseAmp = 0.065 + 0.07 * ch;
+
+    const stIn  = smoothstep(10.8, 12.1, s);
+    const stOut = smoothstep(13.6, 15.3, s);
+    const st = stIn * (1 - stOut);
+    w = w * (1 - st) + 0.76 * st;
+    h = h * (1 - st) + 1.56 * st;
+    noiseAmp = noiseAmp * (1 - st) + 0.045 * st;
+  }
+
+  // Slight widening around curve (53.6..67.4 m)
+  const curveF = smoothstep(52.0, 55.0, s) * (1 - smoothstep(66.0, 68.0, s));
+  w = Math.max(w, gw + 0.12 * curveF);
+  h = Math.max(h, gh + 0.08 * curveF);
+
+  // Outer-bend collapse lobe around s = 61.0 m (6.4 m before stope!)
+  const fall = Math.exp(-Math.pow((s - SURVEY.S_COLLAPSE) / 1.85, 2));
+  w += 1.05 * fall;
+  h += 0.55 * fall;
+  offsetR -= 0.52 * fall; // bulges outward toward NW
+
+  // Vuoto di coltivazione (67.4..81.7 m): tall narrow sub-vertical vein stope!
+  const stpIn  = smoothstep(66.6, 68.4, s);
+  const stpOut = smoothstep(80.6, 82.0, s);
+  stope = stpIn * (1 - stpOut);
+  w = w * (1 - stope) + sw * stope;
+  h = h * (1 - stope) + sh * stope;
+  noiseAmp = noiseAmp * (1 - stope) + 0.14 * stope;
+
+  // Far stub sealed with backfill (81.7..83.2 m)
+  if (s > 81.2) {
+    const endF = smoothstep(81.2, 82.1, s);
+    w = w * (1 - endF) + 1.25 * endF;
+    h = h * (1 - endF) + 1.90 * endF;
+  }
+
+  return { w, h, stope, offsetR, noiseAmp };
+}
+
+/* Cross-section point (u in [0,1]) around perimeter:
+ * floor from u=0..0.22 (right->left? keep consistent CCW looking forward!)
+ * returns local (lx = right offset, ly = height) */
+function evalProfile(u, w, h, stope, s, noiseAmp) {
+  const halfW = w * 0.5;
+  const floorHalf = halfW * (stope > 0.5 ? 0.85 : 0.80);
+  let lx = 0, ly = 0, isFloor = false;
+
+  if (u < 0.20) {
+    // Flat floor: left -> right
+    const t = u / 0.20;
+    lx = -floorHalf + t * (2 * floorHalf);
+    ly = 0.0;
+    isFloor = true;
+  } else if (u < 0.45) {
+    // Right (SE) sidewall rising to springline
+    const t = (u - 0.20) / 0.25;
+    const springY = h * (0.58 + 0.14 * stope);
+    const bulge = stope > 0.2 ? (1 - 0.24 * t * stope) : (1 + 0.12 * Math.sin(t * Math.PI * 0.85));
+    lx = floorHalf * bulge + (halfW - floorHalf) * Math.sin(t * Math.PI * 0.5);
+    ly = t * springY;
+    // Slight vein inclination in stope (~82 deg dipping toward E/SE)
+    lx += stope * ly * 0.11;
+  } else if (u < 0.75) {
+    // Arch / ogival crown (right -> left)
+    const t = (u - 0.45) / 0.30;
+    const ang = t * Math.PI;
+    const springY = h * (0.58 + 0.14 * stope);
+    const crownW = stope > 0.2 ? halfW * (1 - 0.38 * stope) : halfW;
+    lx = Math.cos(ang) * crownW;
+    ly = springY + Math.pow(Math.sin(ang), stope > 0.3 ? 1.35 : 0.92) * (h - springY);
+    lx += stope * ly * 0.11;
+  } else {
+    // Left (NW) sidewall descending to floor
+    const t = (u - 0.75) / 0.25;
+    const springY = h * (0.58 + 0.14 * stope);
+    const bulge = stope > 0.2 ? (1 - 0.24 * (1 - t) * stope) : (1 + 0.12 * Math.sin((1 - t) * Math.PI * 0.85));
+    lx = -(floorHalf * bulge + (halfW - floorHalf) * Math.sin((1 - t) * Math.PI * 0.5));
+    ly = (1 - t) * springY;
+    lx += stope * ly * 0.11;
+  }
+
+  // Natural hand-carved roughness (subdued on floor)
+  const ang = u * Math.PI * 2;
+  const n = rockNoise(s, ang);
+  if (isFloor) {
+    ly += Math.abs(n) * 0.035;
+  } else {
+    const dirLen = Math.hypot(lx, ly - h * 0.45) || 1;
+    lx += (lx / dirLen) * n * noiseAmp;
+    ly += ((ly - h * 0.45) / dirLen) * n * noiseAmp * 0.7;
+  }
+  return { lx, ly };
+}
+
+function createLoftedTube(stations, segs, specFn) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i < stations.length; i++) {
+    const st = stations[i];
+    const sp = specFn(st.s);
+    const vCoord = st.s / 5.0;
+    for (let j = 0; j <= segs; j++) {
+      const u = j / segs;
+      const p = evalProfile(u, sp.w, sp.h, sp.stope, st.s, sp.noiseAmp);
+      const wp = st.pos.clone()
+        .addScaledVector(st.right, p.lx + sp.offsetR)
+        .addScaledVector(UP, p.ly);
+      positions.push(wp.x, wp.y, wp.z);
+      uvs.push(vCoord, u * 2.0);
+    }
+  }
+
+  const stride = segs + 1;
+  for (let i = 0; i < stations.length - 1; i++) {
+    for (let j = 0; j < segs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildBranchTube(startPos, azDeg, length, w, h, segs = 20) {
+  const tan = azimuthDir(azDeg);
+  const right = new THREE.Vector3().crossVectors(tan, UP).normalize();
+  const stations = [];
+  const steps = 14;
+  for (let i = 0; i <= steps; i++) {
+    const s = (i / steps) * length;
+    stations.push({ s, pos: startPos.clone().addScaledVector(tan, s), tan, right });
+  }
+  return createLoftedTube(stations, segs, (s) => {
+    const taper = 1 - 0.14 * (s / length);
+    return { w: w * taper, h: h * taper, stope: 0, offsetR: 0, noiseAmp: 0.07 };
+  });
+}
+
+function buildBoulderCluster(center, dirAz, spreadW, spreadD, height, count, mat, seedOffset = 0) {
+  const group = new THREE.Group();
+  const tan = azimuthDir(dirAz);
+  const right = new THREE.Vector3().crossVectors(tan, UP).normalize();
+  const baseGeo = new THREE.DodecahedronGeometry(0.24, 0);
+
+  for (let i = 0; i < count; i++) {
+    const r1 = hash2(i + seedOffset, 1.7) - 0.5;
+    const r2 = hash2(i + seedOffset, 3.9);
+    const r3 = hash2(i + seedOffset, 7.1);
+    const m = new THREE.Mesh(baseGeo, mat);
+    const sx = 0.7 + r3 * 1.1;
+    const sy = 0.55 + hash2(i + seedOffset, 5.5) * 0.9;
+    const sz = 0.7 + hash2(i + seedOffset, 8.3) * 1.0;
+    m.scale.set(sx, sy, sz);
+    const p = center.clone()
+      .addScaledVector(right, r1 * spreadW)
+      .addScaledVector(tan, (r2 - 0.3) * spreadD)
+      .addScaledVector(UP, Math.pow(hash2(i + seedOffset, 11.2), 1.35) * height + 0.10);
+    m.position.copy(p);
+    m.rotation.set(r1 * 3.1, r2 * 3.1, r3 * 3.1);
+    group.add(m);
+  }
+  return group;
+}
+
+function buildMineGeometry() {
+  clearGroup(mineGroup);
+  clearGroup(rubbleGroup);
+  clearGroup(ribsGroup);
+  clearGroup(dimsGroup);
+  clearGroup(markersGroup);
+
+  const mat = currentTunnelMaterial();
+
+  // Sample main centerline densely (320 stations)
+  const stations = [];
+  const N = 320;
+  for (let i = 0; i <= N; i++) {
+    const s = (i / N) * SURVEY.S_TOTAL_END;
+    const c = sampleCenterline(s);
+    stations.push({ s, pos: c.pos, tan: c.tan, right: c.right });
+  }
+
+  const mainGeo = createLoftedTube(stations, 32, getSectionSpec);
+  const mainMesh = new THREE.Mesh(mainGeo, mat);
+  mainMesh.name = "Galleria_Principale_e_Vuoto";
+  mineGroup.add(mainMesh);
+
+  // Side branches matching Images 4, 5, 7
+  // 1) Entrance chamber left (NW) rubble-blocked niche (~1.8 m deep)
+  const cEntNW = sampleCenterline(6.6);
+  const brEntNW = new THREE.Mesh(
+    buildBranchTube(cEntNW.pos.clone().addScaledVector(cEntNW.right, -1.6), 305, 2.0, 1.55, 1.95),
+    mat
+  );
+  brEntNW.name = "Nicchia_NW_Frana_Ingresso";
+  mineGroup.add(brEntNW);
+
+  // 2) Entrance chamber right (SE) side gallery (~4.5 m long)
+  const cEntSE = sampleCenterline(5.4);
+  const brEntSE = new THREE.Mesh(
+    buildBranchTube(cEntSE.pos.clone().addScaledVector(cEntSE.right, 1.7), 108, 4.5, 1.15, 1.75),
+    mat
+  );
+  brEntSE.name = "Galleria_Laterale_SE_Ingresso";
+  mineGroup.add(brEntSE);
+
+  // 3) Y-junction left (NNW) rubble-blocked branch (~3.2 m long)
+  const cY = sampleCenterline(SURVEY.S_STRAIGHT_END - 0.6);
+  const brY = new THREE.Mesh(
+    buildBranchTube(cY.pos.clone().addScaledVector(cY.right, -0.35), 352, 3.2, 1.18, 1.85),
+    mat
+  );
+  brY.name = "Ramo_NNW_Bivio_Franato";
+  mineGroup.add(brY);
+
+  // 4) Outer-bend collapse lobe at s = 61.0 m (6.4 m before stope)
+  const cFall = sampleCenterline(SURVEY.S_COLLAPSE);
+  const brFall = new THREE.Mesh(
+    buildBranchTube(cFall.pos.clone().addScaledVector(cFall.right, -0.8), 348, 2.4, 2.2, 2.3),
+    mat
+  );
+  brFall.name = "Nicchia_Frana_Curva";
+  mineGroup.add(brFall);
+
+  // Structural rib rings every 4 m (visible in X-Ray & Wireframe)
+  const ribMat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.45 });
+  for (let s = 0; s <= SURVEY.S_TOTAL_END; s += 4.0) {
+    const st = sampleCenterline(s);
+    const sp = getSectionSpec(s);
+    const pts = [];
+    for (let j = 0; j <= 32; j++) {
+      const p = evalProfile(j / 32, sp.w, sp.h, sp.stope, s, sp.noiseAmp);
+      pts.push(st.pos.clone().addScaledVector(st.right, p.lx + sp.offsetR).addScaledVector(UP, p.ly));
+    }
+    const rGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    ribsGroup.add(new THREE.Line(rGeo, ribMat));
+  }
+  // Centerline floor trace
+  const clPts = stations.map(st => st.pos.clone().addScaledVector(UP, 0.04));
+  const clMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
+  ribsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(clPts), clMat));
+
+  // Rubble piles & backfill closures (matching Images 3, 4, 5, 7 & f_12_171s)
+  rubbleGroup.add(buildBoulderCluster(
+    cEntNW.pos.clone().addScaledVector(cEntNW.right, -2.5), 305, 1.5, 1.4, 1.6, 26, matRubble, 10
+  ));
+  rubbleGroup.add(buildBoulderCluster(
+    cY.pos.clone().addScaledVector(cY.right, -0.5).addScaledVector(azimuthDir(352), 1.7), 352, 1.25, 2.1, 1.65, 34, matRubble, 60
+  ));
+  rubbleGroup.add(buildBoulderCluster(
+    cFall.pos.clone().addScaledVector(cFall.right, -1.7), 348, 2.2, 2.0, 1.2, 30, matRubble, 120
+  ));
+  // Far end dry-stone plug / backfill wall at s = 82.4 m
+  const cEnd = sampleCenterline(SURVEY.S_STOPE_END + 0.9);
+  const plugWall = buildBoulderCluster(cEnd.pos, SURVEY.AZ_STOPE, 1.25, 0.9, 1.85, 36, matBackfill, 200);
+  plugWall.name = "Tappo_Chiusura_Fondo";
+  rubbleGroup.add(plugWall);
+  // Scattered floor boulders near Strettoia and below SE wedge
+  const cStr = sampleCenterline(12.6);
+  rubbleGroup.add(buildBoulderCluster(cStr.pos, SURVEY.AZ_STRAIGHT, 0.65, 1.8, 0.14, 10, matRubble, 310));
+  const cWdg = sampleCenterline(SURVEY.S_WEDGE + 0.8);
+  rubbleGroup.add(buildBoulderCluster(cWdg.pos.clone().addScaledVector(R_SE, 0.2), SURVEY.AZ_STRAIGHT, 0.55, 2.2, 0.12, 9, matRubble, 360));
+
+  // Build Fuchsia Planimetric Dimensions (matching the 5 uploaded GEM sketches!)
+  buildFuchsiaDimensions();
+
+  // Build the 2 Red Map Markers
+  buildRedMarkers();
+
+  applyRenderMode();
+}
+
+function addFuchsiaDimLine(pStart, pEnd, label, offsetVec, yLift = 0.25) {
+  const mat = new THREE.LineBasicMaterial({ color: 0xe040fb, linewidth: 2 });
+  const a = pStart.clone().add(offsetVec); a.y = yLift;
+  const b = pEnd.clone().add(offsetVec); b.y = yLift;
+  dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), mat));
+
+  // End ticks perpendicular to line
+  const dir = new THREE.Vector3().subVectors(b, a).normalize();
+  const perp = new THREE.Vector3().crossVectors(dir, UP).normalize();
+  const tick = 0.7;
+  dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    a.clone().addScaledVector(perp, -tick), a.clone().addScaledVector(perp, tick)
+  ]), mat));
+  dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    b.clone().addScaledVector(perp, -tick), b.clone().addScaledVector(perp, tick)
+  ]), mat));
+
+  const sp = createTextSprite(label, { color: "#f0abfc", border: "#e040fb", scale: 0.014 });
+  sp.position.copy(a).lerp(b, 0.5).add(new THREE.Vector3(0, 0.9, 0));
+  dimsGroup.add(sp);
+}
+
+function buildFuchsiaDimensions() {
+  const leftNW = R_SE.clone().negate();
+
+  // 1) 11,6 m (Entrata + camera)
+  addFuchsiaDimLine(sampleCenterline(0).pos, sampleCenterline(11.6).pos, "11,6 m", leftNW.clone().multiplyScalar(3.6), 0.3);
+
+  // 2) 42,0 m (Strettoia + galleria N035°)
+  addFuchsiaDimLine(sampleCenterline(11.6).pos, sampleCenterline(53.6).pos, "42,0 m (N035°)", leftNW.clone().multiplyScalar(2.9), 0.3);
+
+  // 3) 13,8 m (Curva bivio -> vuoto)
+  const arcPts = [];
+  for (let i = 0; i <= 32; i++) {
+    const s = SURVEY.S_STRAIGHT_END + (i / 32) * SURVEY.CURVE_LEN;
+    const c = sampleCenterline(s);
+    const outDir = c.right.clone().negate();
+    const p = c.pos.clone().addScaledVector(outDir, 3.6);
+    p.y = 0.35;
+    arcPts.push(p);
+  }
+  const fMat = new THREE.LineBasicMaterial({ color: 0xe040fb });
+  dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPts), fMat));
+  const spCurve = createTextSprite("13,8 m", { color: "#f0abfc", border: "#e040fb", scale: 0.014 });
+  spCurve.position.copy(arcPts[16]).add(new THREE.Vector3(0, 1.0, 0));
+  dimsGroup.add(spCurve);
+
+  // 4) 6,4 m (Tratto post-frana -> vuoto)
+  addFuchsiaDimLine(sampleCenterline(SURVEY.S_COLLAPSE).pos, sampleCenterline(SURVEY.S_CURVE_END).pos, "6,4 m", new THREE.Vector3(0, 0, 2.8), 3.3);
+
+  // 5) 14,3 m (Vuoto di coltivazione)
+  const stopeSide = new THREE.Vector3().crossVectors(T_STOPE, UP).normalize(); // SW side
+  addFuchsiaDimLine(sampleCenterline(SURVEY.S_CURVE_END).pos, sampleCenterline(SURVEY.S_STOPE_END).pos, "14,3 m", stopeSide.multiplyScalar(3.4), 0.35);
+
+  // Key labels matching GEM plans
+  const lbls = [
+    [sampleCenterline(-1.6).pos.add(new THREE.Vector3(0, 1.2, 0)), "ENTRATA", "#fca5a5", "#ef4444"],
+    [sampleCenterline(12.6).pos.addScaledVector(R_SE, 2.6).add(new THREE.Vector3(0, 1.0, 0)), "STRETTOIA", "#fde68a", "#f59e0b"],
+    [sampleCenterline(74.5).pos.add(new THREE.Vector3(0, state.params.sh + 1.4, 0)), "VUOTO DI COLTIVAZIONE", "#e2e8f0", "#38bdf8"],
+    [sampleCenterline(28.0).pos.addScaledVector(R_SE, 2.8).add(new THREE.Vector3(0, 2.8, 0)), "PIEDRITTO SE (Cuneo)", "#fed7aa", "#ff8c42"],
+    [sampleCenterline(61.0).pos.addScaledVector(azimuthDir(348), 3.8).add(new THREE.Vector3(0, 1.2, 0)), "FRANA CURVA", "#cbd5e1", "#94a3b8"]
+  ];
+  lbls.forEach(([pos, txt, col, brd]) => {
+    const sp = createTextSprite(txt, { color: col, border: brd, scale: 0.0115 });
+    sp.position.copy(pos);
+    dimsGroup.add(sp);
+  });
+}
+
+function buildRedMarkers() {
+  const mGeo = new THREE.SphereGeometry(0.42, 20, 16);
+  const mMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.65, roughness: 0.3 });
+
+  const c1 = sampleCenterline(SURVEY.S_WEDGE);
+  const s1 = new THREE.Mesh(mGeo, mMat);
+  s1.position.copy(c1.pos).add(new THREE.Vector3(0, state.params.gh + 1.05, 0));
+  markersGroup.add(s1);
+
+  const c2 = sampleCenterline(SURVEY.S_MARKER_2);
+  const s2 = new THREE.Mesh(mGeo, mMat);
+  s2.position.copy(c2.pos).add(new THREE.Vector3(0, state.params.gh + 1.05, 0));
+  markersGroup.add(s2);
+}
+
+/* Compass & Reference Grid */
+function buildCompass() {
+  clearGroup(compassGroup);
+  const grid = new THREE.GridHelper(130, 26, 0x334155, 0x1e293b);
+  grid.position.set(22, -0.04, -22);
+  compassGroup.add(grid);
+
+  // North arrow (-Z = North)
+  const origin = new THREE.Vector3(-12, 0.25, -4);
+  const nArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), origin, 10, 0x38bdf8, 2.0, 1.1);
+  compassGroup.add(nArrow);
+  const nLbl = createTextSprite("N (000°)", { color: "#bae6fd", border: "#38bdf8", scale: 0.014 });
+  nLbl.position.set(-12, 1.2, -16);
+  compassGroup.add(nLbl);
+
+  // Gallery N035° reference arrow
+  const gArrow = new THREE.ArrowHelper(T_STRAIGHT, origin, 9, 0xf59e0b, 1.6, 0.9);
+  compassGroup.add(gArrow);
+  const gLbl = createTextSprite("N035°", { color: "#fde68a", border: "#f59e0b", scale: 0.012 });
+  gLbl.position.copy(origin).addScaledVector(T_STRAIGHT, 11.2).add(new THREE.Vector3(0, 0.8, 0));
+  compassGroup.add(gLbl);
+}
+
+/* Gallery-wide representative discontinuity planes (toggleable per family K1..K7) */
+function buildFamilyPlanes() {
+  clearGroup(jointPlanesGrp);
+  const anchorPoints = [
+    sampleCenterline(20.0).pos.add(new THREE.Vector3(0, 1.1, 0)),
+    sampleCenterline(38.0).pos.add(new THREE.Vector3(0, 1.1, 0)),
+    sampleCenterline(74.0).pos.add(new THREE.Vector3(0, 3.2, 0))
+  ];
+  Object.keys(JOINT_SETS).forEach(key => {
+    const info = JOINT_SETS[key];
+    const grp = new THREE.Group();
+    grp.visible = state.visibleFamilies[key];
+    const n = planeUpNormal(info.dd, info.dip);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    const pMat = new THREE.MeshBasicMaterial({
+      color: info.hex, transparent: true, opacity: 0.19, side: THREE.DoubleSide, depthWrite: false
+    });
+    const bMat = new THREE.LineBasicMaterial({ color: info.hex, transparent: true, opacity: 0.72 });
+
+    anchorPoints.forEach((pt, idx) => {
+      const sz = idx === 2 ? 9.5 : 5.2;
+      const geo = new THREE.PlaneGeometry(sz, sz);
+      const mesh = new THREE.Mesh(geo, pMat);
+      mesh.position.copy(pt);
+      mesh.quaternion.copy(q);
+      grp.add(mesh);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), bMat);
+      edges.position.copy(pt);
+      edges.quaternion.copy(q);
+      grp.add(edges);
+    });
+    grp.userData.familyKey = key;
+    jointPlanesGrp.add(grp);
+  });
+}
+
+/* ============================================================================
+ * 5. EXACT GOODMAN-SHI ANALYTICAL 3D SLIDING WEDGE ON SE SIDEWALL
+ * ============================================================================ */
+let activeWedgeMesh = null;
+let activeWedgeWire = null;
+let activeWedgeBasePos = new THREE.Vector3();
+let activeSlideVec = new THREE.Vector3();
+let activeWedgeStats = null;
+
+function buildWedgeSystem() {
+  clearGroup(wedgeGroup);
+  clearGroup(wedgePlanesGrp);
+  clearGroup(wedgeVecGrp);
+
+  const def = WEDGE_DEFS[state.wedgeKey];
+  const spW = getSectionSpec(SURVEY.S_WEDGE);
+  const cW = sampleCenterline(SURVEY.S_WEDGE);
+  // Wall face center at chest-to-crown height on SE sidewall (matching Photos 1 & 2)
+  const pWall = cW.pos.clone()
+    .addScaledVector(R_SE, spW.w * 0.50)
+    .addScaledVector(UP, Math.min(state.params.gh * 0.72, 1.48));
+
+  const depth = def.depth;
+  const p0 = pWall.clone().addScaledVector(N_SE_CAV, -depth); // apex inside SE rock mass
+
+  const pInfos = def.planes.map(p => ({ ...p, set: JOINT_SETS[p.key], n: planeUpNormal(JOINT_SETS[p.key].dd, JOINT_SETS[p.key].dip) }));
+  const hs = pInfos.map(p => p.n.clone().multiplyScalar(p.sign)); // inward half-space normals of tetrahedron
+
+  // 3 edge rays e_ij = (h_i x h_j), oriented so e_ij . h_k > 0
+  const edges = [];
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, k = (i + 2) % 3;
+    const e = new THREE.Vector3().crossVectors(hs[i], hs[j]).normalize();
+    if (e.dot(hs[k]) < 0) e.negate();
+    const dotCav = e.dot(N_SE_CAV);
+    const tRaw = dotCav > 1e-4 ? depth / dotCav : def.maxT;
+    const t = Math.min(tRaw, def.maxT);
+    const vtx = p0.clone().addScaledVector(e, t);
+    edges.push({ i, j, e, dotCav, t, vtx });
+  }
+
+  // Sliding line L = edge 0 (plane0 x plane1), downward
+  const L = edges[0].e.clone().normalize();
+  if (L.y > 0) L.negate();
+  const tp = vecToTrendPlunge(L);
+
+  // Double-plane normal reactions c1, c2 from gravity perpendicular to L
+  const gPerp = GRAVITY.clone().addScaledVector(L, -GRAVITY.dot(L));
+  const h0 = hs[0], h1 = hs[1];
+  const d01 = h0.dot(h1);
+  const det = 1 - d01 * d01;
+  const b0 = -gPerp.dot(h0);
+  const b1 = -gPerp.dot(h1);
+  const c1 = (b0 - d01 * b1) / det;
+  const c2 = (b1 - d01 * b0) / det;
+  const dih = Math.acos(Math.max(-1, Math.min(1, Math.abs(d01)))) * RAD;
+
+  activeSlideVec.copy(L);
+  activeWedgeStats = {
+    def,
+    pInfos,
+    trend: tp.trend,
+    plunge: tp.plunge,
+    dihedral: dih,
+    c1, c2,
+    drive: GRAVITY.dot(L),
+    p0, pWall
+  };
+
+  // Build exact outward-oriented tetrahedron [V0=p0, V1, V2, V3]
+  const V = [p0, edges[0].vtx, edges[1].vtx, edges[2].vtx];
+  const centroid = new THREE.Vector3().add(V[0]).add(V[1]).add(V[2]).add(V[3]).multiplyScalar(0.25);
+
+  const faceDefs = [
+    [0, 1, 2],
+    [0, 2, 3],
+    [0, 3, 1],
+    [1, 3, 2] // SE daylight face
+  ];
+  const posArr = [];
+  const uvArr = [];
+  faceDefs.forEach(f => {
+    let a = V[f[0]], b = V[f[1]], c = V[f[2]];
+    const fn = new THREE.Vector3().crossVectors(
+      new THREE.Vector3().subVectors(b, a),
+      new THREE.Vector3().subVectors(c, a)
+    );
+    const fc = new THREE.Vector3().add(a).add(b).add(c).multiplyScalar(1/3);
+    if (fn.dot(new THREE.Vector3().subVectors(fc, centroid)) < 0) {
+      const tmp = b; b = c; c = tmp;
+    }
+    posArr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    uvArr.push(0, 0, 1, 0, 0.5, 1);
+  });
+
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+  wGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvArr, 2));
+  wGeo.computeVertexNormals();
+
+  // Exposed dark rock socket left inside the SE wall
+  const sMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b, roughness: 0.95, side: THREE.DoubleSide, transparent: true, opacity: 0.65
+  });
+  const socketMesh = new THREE.Mesh(wGeo.clone(), sMat);
+  socketMesh.name = "Nicchia_Distacco_SE";
+  wedgeGroup.add(socketMesh);
+
+  // Sliding rock wedge (warm highlighted terracotta-amber rock)
+  const wMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b, emissive: 0x7c2d12, emissiveIntensity: 0.28,
+    map: aluniteTex, roughness: 0.78, metalness: 0.08, flatShading: true
+  });
+  activeWedgeMesh = new THREE.Mesh(wGeo, wMat);
+  activeWedgeMesh.name = "Cuneo_Instabile_SE_" + state.wedgeKey;
+  activeWedgeBasePos.set(0, 0, 0);
+  wedgeGroup.add(activeWedgeMesh);
+
+  const wireMat = new THREE.LineBasicMaterial({ color: 0xfef08a });
+  activeWedgeWire = new THREE.LineSegments(new THREE.EdgesGeometry(wGeo), wireMat);
+  wedgeGroup.add(activeWedgeWire);
+
+  // 3 color-coded intersecting discontinuity planes passing through p0
+  pInfos.forEach(p => {
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), p.n);
+    const sz = 2.8;
+    const geo = new THREE.PlaneGeometry(sz, sz);
+    const pm = new THREE.MeshBasicMaterial({
+      color: p.set.hex, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false
+    });
+    const m = new THREE.Mesh(geo, pm);
+    m.position.copy(p0);
+    m.quaternion.copy(q);
+    wedgePlanesGrp.add(m);
+    const eLine = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: p.set.hex }));
+    eLine.position.copy(p0);
+    eLine.quaternion.copy(q);
+    wedgePlanesGrp.add(eLine);
+  });
+
+  // Glowing 3D intersection line I & sliding vector arrow emerging into cavity
+  const lineA = p0.clone().addScaledVector(L, -0.9);
+  const lineB = p0.clone().addScaledVector(L, 2.3);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([lineA, lineB]);
+  wedgeVecGrp.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xfef08a })));
+
+  const arrow = new THREE.ArrowHelper(L, pWall.clone().addScaledVector(N_SE_CAV, 0.08), 1.45, 0xfef08a, 0.32, 0.18);
+  wedgeVecGrp.add(arrow);
+
+  const vecLbl = createTextSprite(`I: ${tp.trend.toFixed(0).padStart(3,"0")}°/${tp.plunge.toFixed(0)}°`, {
+    color: "#fef08a", border: "#f59e0b", scale: 0.0085
+  });
+  vecLbl.position.copy(pWall).addScaledVector(L, 1.65).add(new THREE.Vector3(0, 0.25, 0));
+  wedgeVecGrp.add(vecLbl);
+
+  // Sync visibility & displacement
+  wedgePlanesGrp.visible = state.showWedgePlanes;
+  wedgeVecGrp.visible = state.showVector;
+  updateWedgeDisplacement();
+  updateWedgeReadout();
+  drawStereonet();
+}
+
+function updateWedgeDisplacement() {
+  if (!activeWedgeMesh) return;
+  const off = activeSlideVec.clone().multiplyScalar(state.slideDist);
+  activeWedgeMesh.position.copy(off);
+  activeWedgeWire.position.copy(off);
+}
+
+function computeFS(phiDeg) {
+  if (!activeWedgeStats) return 0;
+  const { c1, c2, drive } = activeWedgeStats;
+  if (drive <= 1e-4) return 99;
+  return (Math.max(0, c1) + Math.max(0, c2)) * Math.tan(phiDeg * DEG) / drive;
+}
+
+function updateWedgeReadout() {
+  if (!activeWedgeStats) return;
+  const fs = computeFS(state.phi);
+  const badge = document.getElementById("fs-badge");
+  let cls = "ok", txt = "STABILE";
+  if (fs < 1.0) { cls = "danger"; txt = "INSTABILE"; }
+  else if (fs < 1.35) { cls = "warn"; txt = "LIMITE"; }
+  badge.className = "badge " + cls;
+  badge.textContent = txt;
+
+  const pTxt = activeWedgeStats.pInfos.map(p => `${p.key} (${p.set.dd.toFixed(0)}°/${p.set.dip.toFixed(0)}°)`).join(" · ");
+  document.getElementById("wedge-readout").innerHTML = `
+    <div class="readout-row"><span class="k">Cuneo</span><span class="v">${activeWedgeStats.def.name}</span></div>
+    <div class="readout-row"><span class="k">Piani</span><span class="v">${pTxt}</span></div>
+    <div class="readout-row"><span class="k">Linea I (Trend/Plunge)</span><span class="v" style="color:#fef08a">${activeWedgeStats.trend.toFixed(1).padStart(5,"0")}° / ${activeWedgeStats.plunge.toFixed(1)}°</span></div>
+    <div class="readout-row"><span class="k">Angolo diedro</span><span class="v">${activeWedgeStats.dihedral.toFixed(1)}°</span></div>
+    <div class="readout-row"><span class="k">Fattore Sicurezza FS(φ=${state.phi}°)</span><span class="v" style="color:${fs < 1 ? "#f87171" : fs < 1.35 ? "#fbbf24" : "#4ade80"}">${fs.toFixed(2)}</span></div>
+    <div style="margin-top:4px;color:#94a3b8;font-size:10px;">${activeWedgeStats.def.note}</div>
+  `;
+}
+
+/* ============================================================================
+ * 6. RENDER MODE & CAMERA PRESETS
+ * ============================================================================ */
+function applyRenderMode() {
+  const mat = currentTunnelMaterial();
+  mineGroup.traverse(obj => {
+    if (obj.isMesh) obj.material = mat;
+  });
+  matTunnelXray.opacity = state.opacity;
+  ribsGroup.visible = state.mode !== "realistic";
+  if (state.mode === "realistic") {
+    scene.background = new THREE.Color(0x05070c);
+    scene.fog.density = 0.045;
+    ambientLight.intensity = 0.18;
+    hemiLight.intensity = 0.15;
+    keyLight.intensity = 0.10;
+    headlamp.intensity = 2.6;
+  } else {
+    scene.background = new THREE.Color(0x0b0f17);
+    scene.fog.density = 0.0065;
+    ambientLight.intensity = 0.58;
+    hemiLight.intensity = 0.55;
+    keyLight.intensity = 0.78;
+    headlamp.intensity = 0.0;
+  }
+}
+
+let camAnim = null;
+function goCamera(preset) {
+  let pos, target;
+  if (preset === "overview") {
+    pos = new THREE.Vector3(-22, 34, 24);
+    target = new THREE.Vector3(24, 1.5, -24);
+  } else if (preset === "plan") {
+    pos = new THREE.Vector3(28, 92, -16);
+    target = new THREE.Vector3(28, 0, -16.01);
+  } else if (preset === "wedge") {
+    const cw = sampleCenterline(SURVEY.S_WEDGE);
+    pos = cw.pos.clone().addScaledVector(R_SE, -3.2).addScaledVector(T_STRAIGHT, -3.6).add(new THREE.Vector3(0, 2.3, 0));
+    target = cw.pos.clone().addScaledVector(R_SE, 0.35).add(new THREE.Vector3(0, 1.3, 0));
+  } else if (preset === "inside") {
+    // Inside N035° gallery looking NE at SE right-hand wall wedge (Photos 1 & 2)
+    const ci = sampleCenterline(SURVEY.S_WEDGE - 4.4);
+    const cw = sampleCenterline(SURVEY.S_WEDGE);
+    pos = ci.pos.clone().addScaledVector(R_SE, -0.18).add(new THREE.Vector3(0, 1.42, 0));
+    target = cw.pos.clone().addScaledVector(R_SE, 0.45).add(new THREE.Vector3(0, 1.32, 0));
+  } else if (preset === "stope") {
+    const cs = sampleCenterline(68.2);
+    const ce = sampleCenterline(78.5);
+    pos = cs.pos.clone().add(new THREE.Vector3(0, 1.75, 0));
+    target = ce.pos.clone().add(new THREE.Vector3(0, 3.6, 0));
+  }
+  camAnim = {
+    t: 0,
+    p0: camera.position.clone(),
+    p1: pos,
+    t0: controls.target.clone(),
+    t1: target
+  };
+}
+
+/* ============================================================================
+ * 7. INTERACTIVE SCHMIDT EQUAL-AREA STEREONET (LOWER HEMISPHERE)
+ * ============================================================================ */
+const stereoCanvas = document.getElementById("stereonet");
+const sCtx = stereoCanvas.getContext("2d");
+const stereoTooltip = document.getElementById("stereo-tooltip");
+let plottedPoles = [];
+
+function schmidtXY(trendDeg, plungeDeg, cx, cy, R) {
+  const tr = trendDeg * DEG;
+  const pl = Math.max(0, Math.min(90, plungeDeg)) * DEG;
+  const r = R * Math.SQRT2 * Math.sin((Math.PI / 2 - pl) / 2);
+  return { x: cx + r * Math.sin(tr), y: cy - r * Math.cos(tr) };
+}
+
+function drawGreatCircle(ctx, ddDeg, dipDeg, cx, cy, R, stroke, width = 1.4, dash = []) {
+  const n = planeUpNormal(ddDeg, dipDeg);
+  // Two orthonormal vectors inside the plane
+  const ref = Math.abs(n.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0);
+  const u = new THREE.Vector3().crossVectors(n, ref).normalize();
+  const v = new THREE.Vector3().crossVectors(n, u).normalize();
+  ctx.save();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i <= 180; i++) {
+    const a = (i / 180) * Math.PI * 2;
+    const d = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+    if (d.y <= 0.0001) {
+      const pl = Math.asin(Math.max(-1, Math.min(1, -d.y))) * RAD;
+      let tr = Math.atan2(d.x, -d.z) * RAD;
+      if (tr < 0) tr += 360;
+      const pt = schmidtXY(tr, pl, cx, cy, R);
+      if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+      else ctx.lineTo(pt.x, pt.y);
+    } else {
+      started = false;
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawStereonet() {
+  const W = stereoCanvas.width, H = stereoCanvas.height;
+  const cx = W / 2, cy = H / 2, R = W * 0.42;
+  sCtx.clearRect(0, 0, W, H);
+
+  // Outer disk background
+  sCtx.fillStyle = "rgba(8, 13, 24, 0.96)";
+  sCtx.beginPath(); sCtx.arc(cx, cy, R, 0, Math.PI * 2); sCtx.fill();
+
+  // NW Daylight half-space (SE wall dips vertically along N035°-N215°; vectors plunging NW exit into tunnel)
+  sCtx.save();
+  sCtx.beginPath();
+  const aStart = (215 - 90) * DEG;
+  const aEnd   = (35 - 90) * DEG;
+  sCtx.arc(cx, cy, R, aStart, aEnd, false);
+  sCtx.closePath();
+  sCtx.fillStyle = "rgba(245, 158, 11, 0.10)";
+  sCtx.fill();
+  sCtx.restore();
+
+  // Plunge reference rings (30°, 60°)
+  [30, 60].forEach(pl => {
+    const rr = R * Math.SQRT2 * Math.sin((Math.PI / 2 - pl * DEG) / 2);
+    sCtx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+    sCtx.lineWidth = 1.2;
+    sCtx.beginPath(); sCtx.arc(cx, cy, rr, 0, Math.PI * 2); sCtx.stroke();
+  });
+
+  // Friction circle (plunge = phi)
+  const frR = R * Math.SQRT2 * Math.sin((Math.PI / 2 - state.phi * DEG) / 2);
+  sCtx.save();
+  sCtx.setLineDash([6, 5]);
+  sCtx.strokeStyle = "rgba(239, 68, 68, 0.55)";
+  sCtx.lineWidth = 2;
+  sCtx.beginPath(); sCtx.arc(cx, cy, frR, 0, Math.PI * 2); sCtx.stroke();
+  sCtx.restore();
+
+  // Crosshair & Outer rim
+  sCtx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+  sCtx.lineWidth = 1.2;
+  sCtx.beginPath();
+  sCtx.moveTo(cx - R, cy); sCtx.lineTo(cx + R, cy);
+  sCtx.moveTo(cx, cy - R); sCtx.lineTo(cx, cy + R);
+  sCtx.stroke();
+
+  // SE sidewall strike line (N035° - N215°)
+  const p35 = schmidtXY(35, 0, cx, cy, R);
+  const p215 = schmidtXY(215, 0, cx, cy, R);
+  sCtx.save();
+  sCtx.strokeStyle = "#e040fb";
+  sCtx.lineWidth = 3;
+  sCtx.setLineDash([10, 6]);
+  sCtx.beginPath(); sCtx.moveTo(p35.x, p35.y); sCtx.lineTo(p215.x, p215.y); sCtx.stroke();
+  sCtx.restore();
+
+  // Outer circle
+  sCtx.strokeStyle = "#cbd5e1";
+  sCtx.lineWidth = 2.6;
+  sCtx.beginPath(); sCtx.arc(cx, cy, R, 0, Math.PI * 2); sCtx.stroke();
+
+  // Cardinal labels + N035° label
+  sCtx.fillStyle = "#e2e8f0";
+  sCtx.font = "bold 22px Inter, sans-serif";
+  sCtx.textAlign = "center"; sCtx.textBaseline = "middle";
+  sCtx.fillText("N", cx, cy - R - 20);
+  sCtx.fillText("S", cx, cy + R + 20);
+  sCtx.fillText("E", cx + R + 20, cy);
+  sCtx.fillText("W", cx - R - 20, cy);
+  const l35 = schmidtXY(35, 0, cx, cy, R + 24);
+  sCtx.fillStyle = "#f0abfc";
+  sCtx.font = "bold 16px Inter, sans-serif";
+  sCtx.fillText("035°", l35.x, l35.y);
+
+  // Great circles of mean families (active wedge planes bright!)
+  const activeKeys = new Set(activeWedgeStats ? activeWedgeStats.def.planes.map(p => p.key) : []);
+  Object.keys(JOINT_SETS).forEach(k => {
+    const info = JOINT_SETS[k];
+    const isAct = activeKeys.has(k);
+    drawGreatCircle(sCtx, info.dd, info.dip, cx, cy, R, info.color, isAct ? 4.0 : 1.5, isAct ? [] : [4, 4]);
+  });
+
+  // Plot all 57 poles
+  plottedPoles = [];
+  RAW_CSV_DATA.forEach(([id, dd, dip]) => {
+    const poleTr = (dd + 180) % 360;
+    const polePl = 90 - dip;
+    const pt = schmidtXY(poleTr, polePl, cx, cy, R);
+    const fk = SET_BY_ID[id] || "OTHER";
+    const col = fk === "OTHER" ? "#94a3b8" : JOINT_SETS[fk].color;
+    sCtx.fillStyle = col;
+    sCtx.strokeStyle = "#0b0f17";
+    sCtx.lineWidth = 1.6;
+    sCtx.beginPath(); sCtx.arc(pt.x, pt.y, fk === "OTHER" ? 4.8 : 6.0, 0, Math.PI * 2);
+    sCtx.fill(); sCtx.stroke();
+    plottedPoles.push({ x: pt.x, y: pt.y, id, dd, dip, set: fk });
+  });
+
+  // Active intersection line I (yellow diamond)
+  if (activeWedgeStats) {
+    const ip = schmidtXY(activeWedgeStats.trend, activeWedgeStats.plunge, cx, cy, R);
+    sCtx.save();
+    sCtx.translate(ip.x, ip.y);
+    sCtx.rotate(Math.PI / 4);
+    sCtx.fillStyle = "#fef08a";
+    sCtx.strokeStyle = "#0b0f17";
+    sCtx.lineWidth = 2.8;
+    sCtx.fillRect(-9, -9, 18, 18);
+    sCtx.strokeRect(-9, -9, 18, 18);
+    sCtx.restore();
+    sCtx.fillStyle = "#fef08a";
+    sCtx.font = "bold 17px Inter, sans-serif";
+    sCtx.textAlign = "left";
+    sCtx.fillText("I", ip.x + 14, ip.y - 4);
+  }
+}
+
+stereoCanvas.addEventListener("mousemove", e => {
+  const rect = stereoCanvas.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * (stereoCanvas.width / rect.width);
+  const sy = (e.clientY - rect.top) * (stereoCanvas.height / rect.height);
+  let best = null, bestD = 16;
+  for (const p of plottedPoles) {
+    const d = Math.hypot(p.x - sx, p.y - sy);
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  if (best) {
+    stereoTooltip.style.display = "block";
+    stereoTooltip.style.left = (e.clientX + 12) + "px";
+    stereoTooltip.style.top = (e.clientY - 12) + "px";
+    stereoTooltip.textContent = `#${best.id} · DipDir ${best.dd}° / Dip ${best.dip}° · ${best.set === "OTHER" ? "Isolata" : best.set}`;
+  } else {
+    stereoTooltip.style.display = "none";
+  }
+});
+stereoCanvas.addEventListener("mouseleave", () => { stereoTooltip.style.display = "none"; });
+
+/* ============================================================================
+ * 8. EXPORTERS (.GLB & .OBJ — Three.js r128 3-arg GLTFExporter.parse!)
+ * ============================================================================ */
+function buildExportGroup() {
+  const exp = new THREE.Group();
+  exp.name = "Miniera_Trincere_Superiori_GEM";
+
+  // Clone main tunnel with opaque material for CAD/Blender readability
+  const expMat = new THREE.MeshStandardMaterial({ color: 0x9aa5b2, roughness: 0.9, side: THREE.DoubleSide });
+  mineGroup.children.forEach(c => {
+    if (c.isMesh) {
+      const m = new THREE.Mesh(c.geometry.clone(), expMat);
+      m.name = c.name;
+      exp.add(m);
+    }
+  });
+
+  if (state.showRubble) {
+    const rClone = rubbleGroup.clone(true);
+    exp.add(rClone);
+  }
+  if (activeWedgeMesh) {
+    const wClone = activeWedgeMesh.clone();
+    wClone.material = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.8 });
+    exp.add(wClone);
+  }
+  return exp;
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+document.getElementById("btn-glb").addEventListener("click", () => {
+  const st = document.getElementById("export-status");
+  if (typeof THREE.GLTFExporter === "undefined") {
+    st.textContent = "Errore: GLTFExporter non caricato (controlla connessione CDN).";
+    return;
+  }
+  st.textContent = "Esportazione .GLB in corso...";
+  const expGrp = buildExportGroup();
+  const exporter = new THREE.GLTFExporter();
+  // IMPORTANT Three.js r128 signature: 3 arguments (input, onCompleted, options)
+  exporter.parse(expGrp, function(result) {
+    const blob = new Blob([result], { type: "model/gltf-binary" });
+    triggerDownload(blob, "miniera_trincere_superiori.glb");
+    st.textContent = "File miniera_trincere_superiori.glb salvato!";
+  }, { binary: true });
+});
+
+document.getElementById("btn-obj").addEventListener("click", () => {
+  const st = document.getElementById("export-status");
+  if (typeof THREE.OBJExporter === "undefined") {
+    st.textContent = "Errore: OBJExporter non caricato (controlla connessione CDN).";
+    return;
+  }
+  const expGrp = buildExportGroup();
+  const objText = new THREE.OBJExporter().parse(expGrp);
+  const blob = new Blob([objText], { type: "text/plain;charset=utf-8" });
+  triggerDownload(blob, "miniera_trincere_superiori.obj");
+  st.textContent = "File miniera_trincere_superiori.obj salvato!";
+});
+
+/* ============================================================================
+ * 9. UI WIRING
+ * ============================================================================ */
+function initFamilyList() {
+  const list = document.getElementById("family-list");
+  list.innerHTML = "";
+  Object.keys(JOINT_SETS).forEach(k => {
+    const info = JOINT_SETS[k];
+    const row = document.createElement("div");
+    row.className = "family-row";
+    row.innerHTML = `
+      <label>
+        <input type="checkbox" data-fam="${k}">
+        <span class="swatch" style="background:${info.color}"></span>
+        <b>${k}</b> <span style="color:#cbd5e1">${info.desc}</span>
+      </label>
+      <span class="meta">${info.dd.toFixed(0).padStart(3,"0")}°/${info.dip.toFixed(0)}° (n=${info.ids.length})</span>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll("input[type=checkbox]").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const k = chk.dataset.fam;
+      state.visibleFamilies[k] = chk.checked;
+      jointPlanesGrp.children.forEach(g => {
+        if (g.userData.familyKey === k) g.visible = chk.checked;
+      });
+    });
+  });
+}
+
+document.querySelectorAll("[data-cam]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-cam]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    goCamera(btn.dataset.cam);
+    if (btn.dataset.cam === "inside") {
+      document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === "realistic"));
+      state.mode = "realistic";
+      applyRenderMode();
+    }
+  });
+});
+
+document.querySelectorAll("[data-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.mode = btn.dataset.mode;
+    applyRenderMode();
+  });
+});
+
+document.getElementById("rng-opacity").addEventListener("input", e => {
+  state.opacity = parseFloat(e.target.value);
+  document.getElementById("val-opacity").textContent = state.opacity.toFixed(2);
+  matTunnelXray.opacity = state.opacity;
+});
+
+document.querySelectorAll("[data-wedge]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-wedge]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.wedgeKey = btn.dataset.wedge;
+    buildWedgeSystem();
+  });
+});
+
+const btnPlay = document.getElementById("btn-play");
+btnPlay.addEventListener("click", () => {
+  state.playing = !state.playing;
+  btnPlay.textContent = state.playing ? "⏸ Pausa" : "▶ Play Scorrimento";
+});
+document.getElementById("btn-reset-slide").addEventListener("click", () => {
+  state.playing = false; state.playPhase = 0; state.slideDist = 0;
+  btnPlay.textContent = "▶ Play Scorrimento";
+  document.getElementById("rng-slide").value = "0";
+  document.getElementById("val-slide").textContent = "0.00 m";
+  updateWedgeDisplacement();
+});
+
+document.getElementById("rng-slide").addEventListener("input", e => {
+  state.playing = false; btnPlay.textContent = "▶ Play Scorrimento";
+  state.slideDist = parseFloat(e.target.value);
+  document.getElementById("val-slide").textContent = state.slideDist.toFixed(2) + " m";
+  updateWedgeDisplacement();
+});
+
+document.getElementById("rng-phi").addEventListener("input", e => {
+  state.phi = parseInt(e.target.value, 10);
+  document.getElementById("val-phi").textContent = state.phi + "°";
+  updateWedgeReadout();
+  drawStereonet();
+});
+
+document.getElementById("chk-wedge-planes").addEventListener("change", e => {
+  state.showWedgePlanes = e.target.checked; wedgePlanesGrp.visible = e.target.checked;
+});
+document.getElementById("chk-vector").addEventListener("change", e => {
+  state.showVector = e.target.checked; wedgeVecGrp.visible = e.target.checked;
+});
+document.getElementById("chk-dims").addEventListener("change", e => {
+  state.showDims = e.target.checked; dimsGroup.visible = e.target.checked;
+});
+document.getElementById("chk-markers").addEventListener("change", e => {
+  state.showMarkers = e.target.checked; markersGroup.visible = e.target.checked;
+});
+document.getElementById("chk-rubble").addEventListener("change", e => {
+  state.showRubble = e.target.checked; rubbleGroup.visible = e.target.checked;
+});
+document.getElementById("chk-compass").addEventListener("change", e => {
+  state.showCompass = e.target.checked; compassGroup.visible = e.target.checked;
+});
+
+function bindParamSlider(id, valId, key, dec = 2) {
+  document.getElementById(id).addEventListener("input", e => {
+    const v = parseFloat(e.target.value);
+    state.params[key] = v;
+    document.getElementById(valId).textContent = v.toFixed(dec) + " m";
+    buildMineGeometry();
+    buildWedgeSystem();
+  });
+}
+bindParamSlider("rng-gw", "val-gw", "gw", 2);
+bindParamSlider("rng-gh", "val-gh", "gh", 2);
+bindParamSlider("rng-sw", "val-sw", "sw", 2);
+bindParamSlider("rng-sh", "val-sh", "sh", 2);
+
+const sidebar = document.getElementById("sidebar");
+document.getElementById("btn-collapse").addEventListener("click", () => sidebar.classList.add("collapsed"));
+document.getElementById("btn-expand").addEventListener("click", () => sidebar.classList.remove("collapsed"));
+document.getElementById("btn-stereo-toggle").addEventListener("click", e => {
+  const sp = document.getElementById("stereo-panel");
+  sp.classList.toggle("minimized");
+  e.target.textContent = sp.classList.contains("minimized") ? "+" : "−";
+});
+
+/* Resize */
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================================
+ * 10. INITIALIZE & ANIMATE
+ * ============================================================================ */
+initFamilyList();
+buildCompass();
+buildMineGeometry();
+buildFamilyPlanes();
+buildWedgeSystem();
+
+if (window.self !== window.top) {
+  if (window.innerWidth < 1020) {
+    sidebar.classList.add("collapsed");
+  }
+  if (window.innerWidth < 860) {
+    const sp = document.getElementById("stereo-panel");
+    sp.classList.add("minimized");
+    document.getElementById("btn-stereo-toggle").textContent = "+";
+  }
+}
+
+camera.position.set(-22, 34, 24);
+controls.target.set(24, 1.5, -24);
+controls.update();
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (camAnim) {
+    camAnim.t = Math.min(1, camAnim.t + dt * 1.45);
+    const e = 1 - Math.pow(1 - camAnim.t, 3);
+    camera.position.lerpVectors(camAnim.p0, camAnim.p1, e);
+    controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+    if (camAnim.t >= 1) camAnim = null;
+  }
+
+  if (state.playing) {
+    state.playPhase += dt * 0.65;
+    const cycle = state.playPhase % 1.4; // pause at start & end
+    let d = 0;
+    if (cycle < 0.25) d = 0;
+    else if (cycle < 1.05) d = ((cycle - 0.25) / 0.80);
+    else d = 1.0;
+    state.slideDist = d * d * 1.05; // gravity acceleration easing
+    document.getElementById("rng-slide").value = state.slideDist.toFixed(2);
+    document.getElementById("val-slide").textContent = state.slideDist.toFixed(2) + " m";
+    updateWedgeDisplacement();
+  }
+
+  controls.update();
+  headlamp.position.copy(camera.position);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

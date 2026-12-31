@@ -41,7 +41,8 @@
         sito.strutture,
         sito.mineralogia,
         sito.esplorazioni,
-        (sito.fonti_post || []).join(' ')
+        (sito.fonti_post || []).join(' '),
+        sito.model3d ? (sito.model3d.title + ' ' + sito.model3d.subtitle + ' modello 3d stereonet cuneo') : ''
       ].join(' ').toLowerCase();
       allSites.push(sito);
       sitesByKey[sito.key] = sito;
@@ -190,6 +191,32 @@
     return '<div class="' + cls + '">' + items + '</div>';
   }
 
+  function renderModel3d(sito) {
+    if (!sito.model3d || !sito.model3d.src) return '';
+    var m = sito.model3d;
+    var csvBtn = m.csv
+      ? '<a class="model3d-btn model3d-btn--ghost" href="' + esc(m.csv) + '" download>⬇ CSV (57 misure)</a>'
+      : '';
+    return (
+      '<section class="model3d-box" aria-label="' + esc(m.title || 'Modello 3D interattivo') + '">' +
+        '<div class="model3d-box__head">' +
+          '<div class="model3d-box__info">' +
+            '<div class="model3d-box__eyebrow">🧊 Modello 3D &amp; Analisi Cinematica</div>' +
+            '<h4 class="model3d-box__title">' + esc(m.title || 'Modello 3D Interattivo') + '</h4>' +
+            (m.subtitle ? '<p class="model3d-box__sub">' + esc(m.subtitle) + '</p>' : '') +
+          '</div>' +
+          '<div class="model3d-box__actions">' +
+            csvBtn +
+            '<a class="model3d-btn model3d-btn--primary" href="' + esc(m.src) + '" target="_blank" rel="noopener noreferrer">Schermo intero ↗</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="model3d-box__stage">' +
+          '<iframe class="model3d-frame" src="' + esc(m.src) + '" title="' + esc(m.title || 'Modello 3D') + '" loading="lazy" allowfullscreen></iframe>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
   function renderMetaRow(label, valueHtml) {
     if (!valueHtml) return '';
     return '<tr><th>' + esc(label) + '</th><td>' + valueHtml + '</td></tr>';
@@ -234,6 +261,9 @@
         if (sito.coords && sito.coords.length > 0) {
           badges += '<span class="badge badge--gps">📍 GPS</span>';
         }
+        if (sito.model3d && sito.model3d.src) {
+          badges += '<span class="badge badge--3d">🧊 Modello 3D</span>';
+        }
         if (sito.hasSafetyWarning) {
           badges += '<span class="badge badge--safety">⚠ Attenzione</span>';
         }
@@ -273,6 +303,7 @@
             '<div class="mine-prose">' + prose + '</div>' +
             renderGallery(sito) +
             sourcesHtml +
+            renderModel3d(sito) +
           '</article>';
       });
 
